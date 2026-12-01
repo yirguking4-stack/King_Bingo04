@@ -15,6 +15,7 @@ import Withdraw from './pages/Withdraw';
 import Transactions from './pages/Transactions';
 import Profile from './pages/Profile';
 import Support from './pages/Support';
+import Announce from './pages/Announce';
 import Appointments from './pages/Appointments';
 import LudoApp from './ludo/LudoApp';
 import DamaApp from './dama/DamaApp';
@@ -172,10 +173,12 @@ export default function App() {
               {tab === 'transactions' && <Transactions onBack={() => setTab('wallet')} />}
               {tab === 'profile' && <Profile profile={profile} />}
               {tab === 'support' && <Support />}
+              {tab === 'announce' && profile?.canAnnounce === true && <Announce />}
               {tab === 'appointments' && <Appointments isAdmin={profile?.isAdmin === true} onBack={() => setTab('home')} />}
               {tab !== 'ludo' && tab !== 'dama' && <BottomNav
                 active={tab === 'lobby' ? 'games' : ['deposit', 'withdraw', 'transactions'].includes(tab) ? 'wallet' : tab}
                 onChange={setTab}
+                canAnnounce={profile?.canAnnounce === true}
               />}
             </>
           )}

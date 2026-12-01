@@ -1,6 +1,7 @@
 const express = require('express');
 const { query } = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
+const { canAnnounce } = require('../utils/announce');
 
 const router = express.Router();
 
@@ -19,6 +20,7 @@ router.get('/me', requireAuth, async (req, res) => {
     userId5d: req.user.user_id_5d,
     username: req.user.username,
     isAdmin: req.user.is_admin,
+    canAnnounce: await canAnnounce(req.user),
     wallet: walletRes.rows[0],
     gamesPlayed: Number(gameCountRes.rows[0].count),
     gamesWon: Number(winsRes.rows[0].count),

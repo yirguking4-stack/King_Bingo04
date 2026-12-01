@@ -43,6 +43,7 @@ app.use('/api/admin/ludo', ludoRoutes.admin); // before /api/admin so the Ludo a
 app.use('/api/admin', adminRoutes);
 app.use('/api/bot', botRoutes);
 app.use('/api/broadcast', require('./routes/broadcastRoutes'));
+app.use('/api/announcements', require('./routes/announcementRoutes'));
 app.use('/api/appointments', require('./routes/appointmentRoutes'));
 
 app.use((err, req, res, next) => {
