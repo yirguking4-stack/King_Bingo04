@@ -2,7 +2,7 @@ const { withTransaction, query } = require('../config/db');
 const { getCardById, checkWin, drawNextNumber, computePot } = require('./bingoEngine');
 const { buildCall } = require('./amharicCaller');
 const { maskUsername } = require('../utils/validators');
-const { unlockBonusAfterFirstGame } = require('../models/walletModel');
+const { unlockBonusAfterGames } = require('../models/walletModel');
 const { notifyPrize, notifyRefund } = require('../utils/balanceNotify');
 
 const CALL_INTERVAL_MS = 4500; // pacing between number calls
@@ -366,8 +366,10 @@ class RoomManager {
         [roomId, result.pattern]
       );
 
-      // unlock any locked first-join bonus now that they've played a real game
-      await unlockBonusAfterFirstGame(client, userId);
+      // every player of this finished game (winner and losers) has now played a real game:
+      // unlock the locked first-deposit bonus once they have played enough games
+      const playedRes = await client.query('SELECT user_id FROM game_entries WHERE game_room_id = $1 ORDER BY user_id', [roomId]);
+      for (const p of playedRes.rows) await unlockBonusAfterGames(client, p.user_id);
 
       // public winner details for the celebration screens (username is masked: half hidden)
       const userRes = await client.query('SELECT user_id_5d, username FROM users WHERE id = $1', [userId]);

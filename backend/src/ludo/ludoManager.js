@@ -17,7 +17,7 @@ const { query, withTransaction } = require('../config/db');
 const E = require('./ludoEngine');
 const SCHEMA = require('./ludoSchema');
 const { maskUsername } = require('../utils/validators');
-const { unlockBonusAfterFirstGame } = require('../models/walletModel');
+const { unlockBonusAfterGames } = require('../models/walletModel');
 const { notifyLudoPrize, notifyLudoRefund } = require('./ludoNotify');
 
 const BETS = [0, 20, 30, 50, 100, 200, 300, 500, 700, 1000, 2000, 3000, 4000, 5000, 7000, 10000];
@@ -307,7 +307,7 @@ class LudoManager {
     const state = E.createGame({ players: players.rows.map((p) => ({ userId: String(p.user_id) })), capacity: room.capacity, crowns: room.crowns }, Date.now());
     for (let i = 0; i < players.rows.length; i += 1) {
       await client.query('UPDATE ludo_players SET seat = $3 WHERE room_id = $1 AND user_id = $2', [room.id, players.rows[i].user_id, state.seats[i]]);
-      if (Number(room.bet_amount) > 0) await unlockBonusAfterFirstGame(client, players.rows[i].user_id);
+      if (Number(room.bet_amount) > 0) await unlockBonusAfterGames(client, players.rows[i].user_id);
     }
     await client.query(`UPDATE ludo_rooms SET status = 'IN_PROGRESS', state = $2, started_at = now(), wait_deadline = NULL WHERE id = $1`, [room.id, JSON.stringify(state)]);
   }

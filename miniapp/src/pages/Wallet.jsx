@@ -25,7 +25,7 @@ export default function Wallet({ wallet, onRefresh, onNavigate }) {
         <span className="virtual-badge">ETB</span>
         {Number(wallet?.locked_balance) > 0 && (
           <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 8 }}>
-            {wallet.locked_balance} ETB ተቆልፏል (ቦነስ) አንድ ጨዋታ እስኪጫወቱ ድረስ
+            {wallet.locked_balance} ETB ተቆልፏል (ቦነስ) ሁለት ጨዋታ እስኪጫወቱ ድረስ
           </div>
         )}
       </div>

@@ -1,6 +1,7 @@
 const { withTransaction } = require('../config/db');
 
-const FIRST_JOIN_BONUS = 50.0; // virtual credits, locked until 1 game played
+const FIRST_JOIN_BONUS = 50.0; // virtual credits, locked until GAMES_BEFORE_UNLOCK games played
+const GAMES_BEFORE_UNLOCK = 2; // paid games a player must play before the first-deposit bonus can be withdrawn
 const REFERRAL_BONUS = 20.0; // virtual credits, credited to referrer
 
 /**
@@ -196,14 +197,26 @@ async function grantReferralBonusIfEligible(client, newUserId) {
 }
 
 /**
- * Unlocks bonus credit once the player has completed >=1 real game entry.
+ * Unlocks the locked first-deposit bonus once the player has played GAMES_BEFORE_UNLOCK paid games.
+ * Called whenever a paid game starts / finishes for a player (King Bingo, King Ludo, King Dama).
+ *
+ * "Games played" = paid game entries that were not refunded: every GAME_ENTRY (stake > 0) counts +1 and
+ * every GAME_REFUND (cancelled / expired / left before start / voided) counts -1. This works the same for
+ * all three games and also counts games a player played earlier, with no schema change.
  */
-async function unlockBonusAfterFirstGame(client, userId) {
-  const walletRes = await client.query('SELECT * FROM wallets WHERE user_id = $1 FOR UPDATE', [userId]);
-  const wallet = walletRes.rows[0];
-  if (Number(wallet.locked_balance) <= 0) return;
+async function unlockBonusAfterGames(client, userId) {
+  const peek = await client.query('SELECT locked_balance FROM wallets WHERE user_id = $1', [userId]);
+  if (!peek.rowCount || Number(peek.rows[0].locked_balance) <= 0) return;
 
-  await client.query('UPDATE wallets SET locked_balance = 0, updated_at = now() WHERE user_id = $1', [userId]);
+  const played = await client.query(
+    `SELECT COALESCE(SUM(CASE WHEN type = 'GAME_ENTRY' THEN 1 ELSE -1 END), 0) AS games
+       FROM transactions
+      WHERE user_id = $1 AND type IN ('GAME_ENTRY', 'GAME_REFUND') AND status = 'COMPLETED' AND amount > 0`,
+    [userId]
+  );
+  if (Number(played.rows[0].games) < GAMES_BEFORE_UNLOCK) return;
+
+  await client.query('UPDATE wallets SET locked_balance = 0, updated_at = now() WHERE user_id = $1 AND locked_balance > 0', [userId]);
 }
 
 module.exports = {
@@ -214,5 +227,7 @@ module.exports = {
   reviewTransaction,
   grantFirstJoinBonus,
   grantReferralBonusIfEligible,
-  unlockBonusAfterFirstGame,
+  GAMES_BEFORE_UNLOCK,
+  unlockBonusAfterGames,
+  unlockBonusAfterFirstGame: unlockBonusAfterGames, // old name, kept so nothing else breaks
 };

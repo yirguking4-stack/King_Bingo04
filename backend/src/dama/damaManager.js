@@ -19,7 +19,7 @@ const { query, withTransaction } = require('../config/db');
 const E = require('./damaEngine');
 const SCHEMA = require('./damaSchema');
 const { maskUsername } = require('../utils/validators');
-const { unlockBonusAfterFirstGame } = require('../models/walletModel');
+const { unlockBonusAfterGames } = require('../models/walletModel');
 const { notifyDamaPrize, notifyDamaRefund } = require('./damaNotify');
 const { payoutFor, COMMISSION_PERCENT } = require('./damaMoney');
 
@@ -429,7 +429,7 @@ class DamaManager {
     state.sides = sides;
     for (let side = 0; side < 2; side += 1) {
       await client.query('UPDATE dama_players SET side = $3 WHERE room_id = $1 AND user_id = $2', [room.id, sides[side], side]);
-      await unlockBonusAfterFirstGame(client, sides[side]);
+      await unlockBonusAfterGames(client, sides[side]);
     }
     const { pot } = payoutFor(Number(room.bet_amount));
     await client.query(
