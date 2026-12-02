@@ -153,7 +153,7 @@ router.post('/deposit-request', requireAuth, async (req, res) => {
     { txId: tx.id, agentIds: payTo && payTo.agentId ? [payTo.agentId] : [] } // the owner of the account he paid to (admins always get it)
   );
 
-  res.status(201).json({ message: 'Deposit request submitted. Awaiting admin approval.', transaction: tx });
+  res.status(201).json({ message: '✅ በማረጋገጥ ላይ ነው… (Please wait a moment)', transaction: tx });
 });
 
 router.post('/withdrawal-request', requireAuth, async (req, res) => {

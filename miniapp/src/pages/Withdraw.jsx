@@ -60,6 +60,11 @@ export default function Withdraw({ wallet, onBack, onRefresh }) {
       );
       return;
     }
+    const locked = Number(wallet?.locked_balance || 0);
+    if (amt > available && locked > 0 && amt <= Number(wallet?.balance || 0)) {
+      setError('ቦነስዎን ለማውጣት እባክዎ ቢያንስ ሁለት ጨዋታዎችን ይጫወቱ።');
+      return;
+    }
     if (amt > available) {
       setError('በቂ ቀሪ ሂሳብ የለዎትም። ቀሪ ሂሳብዎ: ' + available + ' ብር ነው።');
       return;

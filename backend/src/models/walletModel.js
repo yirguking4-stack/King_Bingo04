@@ -54,7 +54,10 @@ async function requestVirtualWithdrawal(userId, amount, note) {
     const withdrawable = Number(wallet.balance) - Number(wallet.locked_balance);
 
     if (amount > withdrawable) {
-      const err = new Error('ማውጣት የሚችሉት ቀሪ ሂሳብ (ETB) በቂ አይደለም');
+      const lockedBonus = Number(wallet.locked_balance) > 0 && amount <= Number(wallet.balance);
+      const err = new Error(
+        lockedBonus ? 'ቦነስዎን ለማውጣት እባክዎ ቢያንስ ሁለት ጨዋታዎችን ይጫወቱ።' : 'ማውጣት የሚችሉት ቀሪ ሂሳብ (ETB) በቂ አይደለም'
+      );
       err.code = 'INSUFFICIENT_BALANCE';
       throw err;
     }
