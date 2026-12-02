@@ -152,7 +152,7 @@ CREATE TABLE admin_settings (
 
 -- seed default stake tiers (entry credits, commission %)
 INSERT INTO stake_tiers (entry_credits, commission_percent) VALUES
-    (10, 20), (20, 30), (30, 10), (50, 10), (70, 10), (100, 10);
+    (10, 20), (20, 10), (30, 10), (50, 10), (70, 10), (100, 10);
 
 -- seed informational Telebirr display fields (copy-only, not wired to any transfer logic)
 INSERT INTO admin_settings (key, value) VALUES
