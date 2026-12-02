@@ -261,7 +261,15 @@ export default function Deposit({ onBack, onRefresh }) {
         )}
 
         {error && <div className="error-text">{error}</div>}
-        {message && <div className="notice">{message}</div>}
+        {message && (
+          <div style={{ background: '#00a63a', color: '#fff', borderRadius: 14, padding: '22px 16px', textAlign: 'center', margin: '12px 0' }}>
+            <div style={{ fontSize: 22, fontWeight: 700, marginBottom: 12 }}>
+              <span style={{ display: 'inline-block', width: 22, height: 22, border: '2px solid #fff', borderRadius: '50%', lineHeight: '19px', fontSize: 15, marginRight: 8, verticalAlign: 'middle' }}>✓</span>
+              በማረጋገጥ ላይ ነው
+            </div>
+            <div style={{ fontSize: 20, fontWeight: 500 }}>Please wait a moment...</div>
+          </div>
+        )}
 
         <button className="btn-primary" disabled={!ready || submitting} onClick={submit}>
           {submitting ? 'በመላክ ላይ…' : '✅ Submit Deposit'}
