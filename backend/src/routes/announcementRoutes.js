@@ -16,12 +16,23 @@ router.get('/', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const text = String((req.body && req.body.text) || '').trim();
-  if (!text) return res.status(400).json({ error: 'EMPTY', message: 'የማስታወቂያው ጽሑፍ ባዶ ነው።' });
+  let photo = null;
+  const raw = req.body && req.body.photo;
+  if (raw) {
+    const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(raw));
+    if (!m) return res.status(400).json({ error: 'BAD_IMAGE', message: 'ምስሉ ትክክል አይደለም።' });
+    const buffer = Buffer.from(m[2], 'base64');
+    if (buffer.length < 100 || buffer.length > 700 * 1024) {
+      return res.status(400).json({ error: 'BAD_IMAGE', message: 'ምስሉ በጣም ትልቅ ነው።' });
+    }
+    photo = { buffer };
+  }
+  if (!text && !photo) return res.status(400).json({ error: 'EMPTY', message: 'የማስታወቂያው ጽሑፍ ወይም ምስል ባዶ ነው።' });
   if (text.length > MAX_LENGTH) {
     return res.status(400).json({ error: 'TOO_LONG', message: `ማስታወቂያው ከ ${MAX_LENGTH} ፊደል መብለጥ የለበትም።` });
   }
   try {
-    const id = await startAnnouncement(req.user, text);
+    const id = await startAnnouncement(req.user, text, photo);
     return res.status(202).json({ id });
   } catch (err) {
     if (err.status === 409) return res.status(409).json({ error: 'BUSY', message: err.message });

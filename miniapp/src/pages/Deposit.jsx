@@ -35,7 +35,6 @@ function CopyRow({ title, name, number }) {
   return (
     <div style={{ padding: '10px 0', borderTop: '1px solid var(--color-border)' }}>
       <div className="field-label" style={{ marginBottom: 2 }}>{title}</div>
-      {name && <div style={{ fontWeight: 700, marginBottom: 4 }}>{name}</div>}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, flex: 1, wordBreak: 'break-all' }}>{number}</div>
         <button className="btn-secondary" style={{ width: 'auto', padding: '6px 12px' }} onClick={copy}>
