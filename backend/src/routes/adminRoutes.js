@@ -16,21 +16,16 @@ router.get('/me', async (req, res) => {
   res.json({ owner: a.owner, permissions: a.perms, userId5d: req.user.user_id_5d, username: req.user.username });
 });
 
-// ---- Dashboard (every admin) ----
-router.get('/dashboard', requireOwner, async (req, res) => {
-  const [users, pendingTx, roomsToday, creditsInCirculation] = await Promise.all([
-    query('SELECT COUNT(*) FROM users'),
-    query(`SELECT COUNT(*) FROM transactions WHERE status = 'PENDING'`),
-    query(`SELECT COUNT(*) FROM game_rooms WHERE created_at >= CURRENT_DATE`),
-    query('SELECT COALESCE(SUM(balance),0) AS total FROM wallets'),
-  ]);
-
-  res.json({
-    totalUsers: Number(users.rows[0].count),
-    pendingTransactions: Number(pendingTx.rows[0].count),
-    roomsToday: Number(roomsToday.rows[0].count),
-    totalVirtualCreditsInCirculation: Number(creditsInCirculation.rows[0].total),
-  });
+// ---- Dashboard ----
+// Everybody who may enter sees the player count; every other card only appears when the switch behind it is ON.
+router.get('/dashboard', async (req, res) => {
+  const a = await adminAccess(req.user);
+  const can = (p) => a.owner || a.perms[p] === true;
+  const out = { totalUsers: Number((await query('SELECT COUNT(*) FROM users')).rows[0].count) };
+  if (can('approve')) out.pendingTransactions = Number((await query(`SELECT COUNT(*) FROM transactions WHERE status = 'PENDING'`)).rows[0].count);
+  if (can('games')) out.roomsToday = Number((await query('SELECT COUNT(*) FROM game_rooms WHERE created_at >= CURRENT_DATE')).rows[0].count);
+  if (a.owner) out.totalVirtualCreditsInCirculation = Number((await query('SELECT COALESCE(SUM(balance),0) AS total FROM wallets')).rows[0].total);
+  res.json(out);
 });
 
 // ---- Users ----

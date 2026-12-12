@@ -14,7 +14,7 @@ import Admins from './pages/Admins';
 // `show(access)` decides who sees the page. access = { owner, permissions: { adjust, suspend, approve, games, audit, settings } }
 // Admins AND Agents are treated the same way: only the switches the owner turned ON open a page.
 const NAV = [
-  { key: 'dashboard', label: 'Dashboard', show: (a) => a.owner },
+  { key: 'dashboard', label: 'Dashboard', show: () => true },
   { key: 'users', label: 'Players', show: (a) => a.permissions.adjust || a.permissions.suspend },
   { key: 'transactions', label: 'Transactions', show: (a) => a.permissions.approve },
   { key: 'rooms', label: 'King Bingo', show: (a) => a.permissions.games },

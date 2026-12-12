@@ -1,6 +1,6 @@
 const express = require('express');
 const { query } = require('../config/db');
-const { requireAuth, requireAdmin, requirePerm } = require('../middleware/auth');
+const { requireAuth, requireAdmin, requirePerm, requireOwner } = require('../middleware/auth');
 const { adminAccess, PERMISSIONS } = require('../utils/adminPerms');
 const walletModel = require('../models/walletModel');
 const userModel = require('../models/userModel');
@@ -14,7 +14,7 @@ const { notifyReviewResult } = require('../utils/balanceNotify');
 // 1) Agent management - ADMIN ONLY:  /api/admin/agents
 // ============================================================================
 const admin = express.Router();
-admin.use(requireAuth, requireAdmin, requirePerm('settings')); // agents are managed on the Settings page
+admin.use(requireAuth, requireAdmin, requireOwner); // agents + their switches are managed on the owner's Admins page
 
 // an agent saved before the switches existed = Approve / Reject only. Only the OWNER can change the switches
 const agentPerms = (raw) => {

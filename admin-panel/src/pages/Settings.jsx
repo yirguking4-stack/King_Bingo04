@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import MenuBannerEditor from '../components/MenuBannerEditor';
-import AgentsEditor from '../components/AgentsEditor';
 
 const inputStyle = { flex: 1, minWidth: 0, padding: 8, border: '1px solid var(--admin-border)', borderRadius: 8 };
 
@@ -117,9 +116,6 @@ export default function Settings() {
         reference information only. The platform never automates or tracks a real-money transfer against
         them — every ETB request is still reviewed manually under Transactions.
       </p>
-
-      <h2 style={{ marginTop: 20, marginBottom: 8 }}>Agents (deposit / withdrawal handlers)</h2>
-      <AgentsEditor />
 
       <h2 style={{ marginTop: 20, marginBottom: 8 }}>Telegram menu picture</h2>
       <MenuBannerEditor />
