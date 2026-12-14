@@ -19,6 +19,7 @@ const SCHEMA = require('./ludoSchema');
 const { maskUsername } = require('../utils/validators');
 const { unlockBonusAfterGames } = require('../models/walletModel');
 const { notifyLudoPrize, notifyLudoRefund } = require('./ludoNotify');
+const waitingAlert = require('../utils/waitingAlert');
 
 const BETS = [0, 20, 30, 50, 100, 200, 300, 500, 700, 1000, 2000, 3000, 4000, 5000, 7000, 10000];
 const CAPACITIES = [2, 4];
@@ -186,6 +187,7 @@ class LudoManager {
       throw new LudoError('BUSY', 'እባክዎ እንደገና ይሞክሩ');
     });
     await this.afterChange(code);
+    waitingAlert.onFirstPlayer('ludo', userId); // lone first player: alert everybody (unless muted / switched off)
     return code;
   }
 
@@ -219,6 +221,7 @@ class LudoManager {
       return false;
     });
     await this.afterChange(code);
+    waitingAlert.onOpponentJoined('ludo'); // someone came: stay quiet for the next games
     return { code, started };
   }
 
@@ -298,7 +301,10 @@ class LudoManager {
       return true;
     });
     after.forEach((fn) => fn());
-    if (done) await this.afterChange(code);
+    if (done) {
+      waitingAlert.onWaitingTimeout('ludo'); // nobody came: next lone first player alerts again
+      await this.afterChange(code);
+    }
   }
 
   // ------------------------------------------------------------------ game start / actions

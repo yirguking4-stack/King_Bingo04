@@ -96,6 +96,11 @@ export default function Settings() {
     load();
   }
 
+  async function toggleAlert(game, isOn) {
+    await api.updateSetting('wait_alert_' + game, isOn ? 'off' : 'on');
+    load();
+  }
+
   async function addCbe() {
     try {
       await api.addCbeAccount(newName, newNumber);
@@ -120,8 +125,28 @@ export default function Settings() {
       <h2 style={{ marginTop: 20, marginBottom: 8 }}>Telegram menu picture</h2>
       <MenuBannerEditor />
 
+      <h2 style={{ marginTop: 20, marginBottom: 8 }}>Waiting-player alerts</h2>
+      <p style={{ color: 'var(--admin-muted)', fontSize: 14, maxWidth: 480, marginTop: 0 }}>
+        When a player enters an empty room and waits alone, every player gets one Telegram alert (separate message for each game).
+        The alert stays quiet while games are being played and comes back after a lone player waited with nobody joining.
+        Switch a game OFF to stop its alert completely.
+      </p>
+      <div className="stat-card" style={{ maxWidth: 420, marginBottom: 12 }}>
+        {[['bingo', 'KING BINGO'], ['ludo', 'KING LUDO'], ['dama', 'KING DAMA']].map(([g, label]) => {
+          const on = !settings.some((s) => s.key === 'wait_alert_' + g && String(s.value).toLowerCase() === 'off');
+          return (
+            <div key={g} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 0' }}>
+              <span style={{ fontWeight: 600 }}>{label}</span>
+              <button className="btn btn-outline" onClick={() => toggleAlert(g, on)} style={{ minWidth: 70, fontWeight: 700, color: on ? '#16a34a' : '#dc2626' }}>
+                {on ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
       <h2 style={{ marginTop: 20, marginBottom: 8 }}>Payment info</h2>
-      {settings.map((s) => (
+      {settings.filter((s) => !s.key.startsWith('wait_alert_')).map((s) => (
         <div key={s.key} className="stat-card" style={{ maxWidth: 420, marginBottom: 12 }}>
           <div className="stat-label" style={{ marginBottom: 8 }}>
             {s.key.replace(/_/g, ' ')}

@@ -22,6 +22,7 @@ const { maskUsername } = require('../utils/validators');
 const { unlockBonusAfterGames } = require('../models/walletModel');
 const { notifyDamaPrize, notifyDamaRefund } = require('./damaNotify');
 const { payoutFor, COMMISSION_PERCENT } = require('./damaMoney');
+const waitingAlert = require('../utils/waitingAlert');
 
 const DEFAULT_BETS = [50, 70, 100, 200, 500, 1000, 5000];
 const TURN_OPTIONS = [15, 30, 45, 60];
@@ -299,6 +300,7 @@ class DamaManager {
       throw new DamaError('BUSY', 'እባክዎ እንደገና ይሞክሩ');
     });
     await this.afterChange(code);
+    waitingAlert.onFirstPlayer('dama', userId); // lone first player: alert everybody (unless muted / switched off)
     return { code, started: false };
   }
 
@@ -326,6 +328,7 @@ class DamaManager {
       started = true;
     });
     await this.afterChange(code);
+    waitingAlert.onOpponentJoined('dama'); // someone came: stay quiet for the next games
     return { code, started };
   }
 
@@ -415,7 +418,10 @@ class DamaManager {
       return true;
     });
     after.forEach((fn) => fn());
-    if (done) await this.afterChange(code);
+    if (done) {
+      waitingAlert.onWaitingTimeout('dama'); // nobody came: next lone first player alerts again
+      await this.afterChange(code);
+    }
   }
 
   // ------------------------------------------------------------------ game start / actions

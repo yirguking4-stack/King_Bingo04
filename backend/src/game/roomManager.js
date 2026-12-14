@@ -4,6 +4,7 @@ const { buildCall } = require('./amharicCaller');
 const { maskUsername } = require('../utils/validators');
 const { unlockBonusAfterGames } = require('../models/walletModel');
 const { notifyPrize, notifyRefund } = require('../utils/balanceNotify');
+const waitingAlert = require('../utils/waitingAlert');
 
 const CALL_INTERVAL_MS = 4500; // pacing between number calls
 
@@ -180,6 +181,8 @@ class RoomManager {
     const result = await this.refundAndCancel(roomId, ['WAITING']);
 
     if (result) {
+      // nobody came: the next lone first player alerts everybody again
+      waitingAlert.onWaitingTimeout('bingo');
       this.broadcast(roomCode, 'waiting_timeout', { roomId });
     }
     liveRooms.delete(roomCode);

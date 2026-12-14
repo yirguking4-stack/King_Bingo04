@@ -2,6 +2,7 @@ const express = require('express');
 const { query } = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 const { CARD_COUNT, CARD_POOL } = require('../game/bingoEngine');
+const waitingAlert = require('../utils/waitingAlert');
 
 const router = express.Router();
 
@@ -111,7 +112,9 @@ router.post('/join', requireAuth, async (req, res) => {
 
     if (result.room.status === 'WAITING') {
       roomManager.scheduleWaitingTimeout(room.room_code, room.id);
+      waitingAlert.onFirstPlayer('bingo', req.user.id); // lone first player: alert everybody (unless muted)
     } else if (result.room.status === 'COUNTDOWN') {
+      waitingAlert.onOpponentJoined('bingo'); // table is alive: no alerts for the next games
       roomManager.clearWaitingTimer(room.room_code);
       roomManager.scheduleGameStart(room.room_code, room.id);
     }
