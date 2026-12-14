@@ -66,7 +66,7 @@ router.post('/', async (req, res) => {
   res.status(201).json({ id: inserted.rows[0].id });
 
   // tell everyone (in the background, after the reply is sent)
-  notifyNewAppointment({ authorUserId: req.user.id, body, authorName: req.user.username });
+  notifyNewAppointment({ appointmentId: inserted.rows[0].id, authorUserId: req.user.id, body, authorName: req.user.username });
 });
 
 // each player can switch the "new ቀጠሮ" notifications off/on
@@ -110,6 +110,7 @@ router.delete('/:id', async (req, res) => {
   }
   await query('DELETE FROM appointments WHERE id = $1', [id]);
   res.json({ ok: true });
+  require('../utils/trackedMessages').purgeRef('appointment', id).catch(() => {}); // remove the pushed messages too
 });
 
 module.exports = router;

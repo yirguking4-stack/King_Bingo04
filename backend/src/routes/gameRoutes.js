@@ -112,7 +112,7 @@ router.post('/join', requireAuth, async (req, res) => {
 
     if (result.room.status === 'WAITING') {
       roomManager.scheduleWaitingTimeout(room.room_code, room.id);
-      waitingAlert.onFirstPlayer('bingo', req.user.id); // lone first player: alert everybody (unless muted)
+      waitingAlert.onFirstPlayer('bingo', req.user.id, { tierId: stakeTierId }); // lone first player: alert everybody (unless muted)
     } else if (result.room.status === 'COUNTDOWN') {
       waitingAlert.onOpponentJoined('bingo'); // table is alive: no alerts for the next games
       roomManager.clearWaitingTimer(room.room_code);

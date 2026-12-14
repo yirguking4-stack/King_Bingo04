@@ -330,6 +330,7 @@ async function handleStart(msg, match) {
 bot.onText(/\/start(?:\s+(\S+))?/, async (msg, match) => {
   try {
     await handleStart(msg, match);
+    bot.deleteMessage(msg.chat.id, msg.message_id).catch(() => {}); // keep the chat tidy
   } catch (err) {
     console.error('[bot] /start failed:', err.message);
     // last-resort reply so the player is never left without an answer
@@ -346,6 +347,7 @@ bot.onText(/\/start(?:\s+(\S+))?/, async (msg, match) => {
 bot.onText(/^\/menu(?:@\w+)?\s*$/i, async (msg) => {
   try {
     await handleStart(msg, null); // registered players get the picture menu, new players the register button
+    bot.deleteMessage(msg.chat.id, msg.message_id).catch(() => {}); // keep the chat tidy
   } catch (err) {
     console.error('[bot] /menu failed:', err.message);
     try {

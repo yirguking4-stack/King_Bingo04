@@ -64,6 +64,20 @@ export default function App() {
     }
   }
 
+  // "a player is waiting" alert: ?tab=lobby&tier=<id> goes straight to the card selection of that table
+  const openedTier = useRef(false);
+  useEffect(() => {
+    if (!profile || openedTier.current || !launch.tierId) return;
+    openedTier.current = true;
+    api
+      .stakeTiers()
+      .then((tiers) => {
+        const t = tiers.find((x) => Number(x.id) === launch.tierId);
+        if (t) setPickingTier(t);
+      })
+      .catch(() => {});
+  }, [profile]);
+
   async function refreshProfile() {
     const me = await api.me();
     setProfile(me);

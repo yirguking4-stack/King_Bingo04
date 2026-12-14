@@ -63,6 +63,9 @@ server.listen(PORT, () => {
   console.log(`[king-bingo] backend listening on port ${PORT}`);
   console.log(`[king-bingo] WebSocket endpoint: ws://localhost:${PORT}/ws`);
 
+  // alert messages (waiting player, ቀጠሮ) delete themselves from the chats when their time is up
+  require('./utils/trackedMessages').startSweeper();
+
   // rooms left open by a restart/crash: cancel them and refund players
   roomManager.recoverStuckRooms().catch((err) => console.error('[recover] failed', err));
 

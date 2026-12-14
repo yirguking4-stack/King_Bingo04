@@ -2,7 +2,7 @@
 // (e.g. ?tab=deposit, ?tab=withdraw, ?tab=transactions, ?tab=games), so a player lands straight on the page they tapped.
 const params = new URLSearchParams(window.location.search);
 
-export const LAUNCH_TABS = ['games', 'dama', 'lobby', 'wallet', 'deposit', 'withdraw', 'transactions', 'profile', 'support', 'appointments'];
+export const LAUNCH_TABS = ['games', 'ludo', 'dama', 'lobby', 'wallet', 'deposit', 'withdraw', 'transactions', 'profile', 'support', 'appointments'];
 
 function initialTab() {
   const tab = params.get('tab');
@@ -13,4 +13,5 @@ function initialTab() {
 
 export const launch = {
   tab: initialTab(),
+  tierId: Number(params.get('tier')) || null, // ?tab=lobby&tier=<id> opens that table's card selection
 };

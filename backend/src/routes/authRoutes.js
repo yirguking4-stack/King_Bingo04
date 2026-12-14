@@ -48,6 +48,9 @@ router.post('/telegram', async (req, res) => {
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 
+  // the player opened the Mini App: the "someone is waiting" alert did its job, remove it from the chat
+  require('../utils/trackedMessages').purgeUser(existing.id, 'wait_alert').catch(() => {});
+
   return res.json({
     needsRegistration: false,
     token,
