@@ -106,4 +106,25 @@ function notifyRefund(userId, amount) {
   send(userId, (bal) => ['↩️ ጨዋታው ተሰርዟል፣ የመግቢያ ክፍያዎ ተመልሷል', `💰 +${fmt(amount)} ETB`, balanceLine(bal)].join('\n'));
 }
 
-module.exports = { notifyReviewResult, notifyAdminAdjust, notifyPrize, notifyRefund };
+/** Right after a registration is completed: the welcome bonus (locked) has been credited. */
+function notifyWelcomeBonus(userId, amount) {
+  send(userId, (bal) =>
+    [
+      '🎉 እንኳን ደህና መጡ! ምዝገባዎ ተጠናቋል።',
+      `🎁 የምዝገባ ሽልማት +${fmt(amount)} ETB ወደ አካውንትዎ ገብቷል።`,
+      balanceLine(bal),
+    ].join('\n')
+  );
+}
+
+/** The one reminder about the locked bonus (first deposit request / first withdrawal request). No numbers about how it unlocks. */
+const reminded = new Set();
+function notifyBonusLocked(userId, once = true) {
+  if (once) {
+    if (reminded.has(String(userId))) return;
+    reminded.add(String(userId));
+  }
+  send(userId, () => `🎁 ቦነስዎን ለማውጣት ቢያንስ 5 እና ከዛ በላይ ጨዋታዎችን ይጫወቱ።`);
+}
+
+module.exports = { notifyBonusLocked, notifyWelcomeBonus, notifyReviewResult, notifyAdminAdjust, notifyPrize, notifyRefund };

@@ -1,7 +1,16 @@
 const { withTransaction } = require('../config/db');
 
-const FIRST_JOIN_BONUS = 50.0; // virtual credits, locked until GAMES_BEFORE_UNLOCK games played
-const GAMES_BEFORE_UNLOCK = 2; // paid games a player must play before the first-deposit bonus can be withdrawn
+const FIRST_JOIN_BONUS = 50.0; // welcome bonus credited at registration, locked until the player played enough paid games
+// The welcome bonus unlocks when EITHER
+//   (1) the player played enough paid games of ONE game: Bingo 5, Ludo 3 or Dama 2, OR
+//   (2) the games of every kind together brought the platform COMMISSION_TO_UNLOCK ETB of commission from THIS player
+//       (default 20, env BONUS_UNLOCK_COMMISSION). Commission per game = the player's own stake x the table's commission %:
+//       Bingo 10 ETB table 20% (= 2 ETB), every other table / Ludo / Dama 10% (Ludo 20 = 2, Dama 50 = 5).
+// Refunded games never count. The player is never shown this calculation.
+const GAMES_TO_UNLOCK = { bingo: 5, ludo: 3, dama: 2 };
+const COMMISSION_TO_UNLOCK = Number(process.env.BONUS_UNLOCK_COMMISSION) > 0 ? Number(process.env.BONUS_UNLOCK_COMMISSION) : 20;
+const GAMES_BEFORE_UNLOCK = GAMES_TO_UNLOCK; // kept for older imports
+const BONUS_LOCK_MESSAGE = 'ቦነስዎን ለማውጣት ቢያንስ 5 እና ከዛ በላይ ጨዋታዎችን ይጫወቱ።';
 const REFERRAL_BONUS = 20.0; // virtual credits, credited to referrer
 
 /**
@@ -56,9 +65,10 @@ async function requestVirtualWithdrawal(userId, amount, note) {
     if (amount > withdrawable) {
       const lockedBonus = Number(wallet.locked_balance) > 0 && amount <= Number(wallet.balance);
       const err = new Error(
-        lockedBonus ? 'ቦነስዎን ለማውጣት እባክዎ ቢያንስ ሁለት ጨዋታዎችን ይጫወቱ።' : 'ማውጣት የሚችሉት ቀሪ ሂሳብ (ETB) በቂ አይደለም'
+        lockedBonus ? BONUS_LOCK_MESSAGE : 'ማውጣት የሚችሉት ቀሪ ሂሳብ (ETB) በቂ አይደለም'
       );
       err.code = 'INSUFFICIENT_BALANCE';
+      err.bonusLocked = lockedBonus;
       throw err;
     }
 
@@ -108,8 +118,13 @@ async function reviewTransaction(transactionId, adminUserId, decision) {
           [tx.user_id]
         );
         if (Number(priorDeposits.rows[0].count) === 0) {
-          await grantFirstJoinBonus(client, tx.user_id);
-          notices.push({ userId: tx.user_id, amount: FIRST_JOIN_BONUS, reason: 'FIRST_JOIN_BONUS' });
+          // The welcome bonus is now paid at REGISTRATION. Only players who registered before that change and never got
+          // it still receive it here, once (they were promised it at their first deposit).
+          const hadBonus = await client.query(`SELECT 1 FROM transactions WHERE user_id = $1 AND type = 'FIRST_JOIN_BONUS' LIMIT 1`, [tx.user_id]);
+          if (hadBonus.rowCount === 0) {
+            await grantFirstJoinBonus(client, tx.user_id);
+            notices.push({ userId: tx.user_id, amount: FIRST_JOIN_BONUS, reason: 'FIRST_JOIN_BONUS' });
+          }
           const referrerId = await grantReferralBonusIfEligible(client, tx.user_id);
           if (referrerId) notices.push({ userId: referrerId, amount: REFERRAL_BONUS, reason: 'REFERRAL_BONUS' });
         }
@@ -144,7 +159,7 @@ async function reviewTransaction(transactionId, adminUserId, decision) {
   });
 }
 
-async function grantFirstJoinBonus(client, userId) {
+async function grantFirstJoinBonus(client, userId) {  // also used by userModel.registerUser (welcome bonus)
   const walletRes = await client.query('SELECT * FROM wallets WHERE user_id = $1 FOR UPDATE', [userId]);
   const wallet = walletRes.rows[0];
   const newBalance = Number(wallet.balance) + FIRST_JOIN_BONUS;
@@ -211,19 +226,32 @@ async function unlockBonusAfterGames(client, userId) {
   const peek = await client.query('SELECT locked_balance FROM wallets WHERE user_id = $1', [userId]);
   if (!peek.rowCount || Number(peek.rows[0].locked_balance) <= 0) return;
 
+  // per game kind: net number of paid games (entries minus refunds) and the commission they brought
   const played = await client.query(
-    `SELECT COALESCE(SUM(CASE WHEN type = 'GAME_ENTRY' THEN 1 ELSE -1 END), 0) AS games
-       FROM transactions
-      WHERE user_id = $1 AND type IN ('GAME_ENTRY', 'GAME_REFUND') AND status = 'COMPLETED' AND amount > 0`,
+    `SELECT CASE WHEN t.reference_note LIKE 'LUDO:%' THEN 'ludo'
+                 WHEN t.reference_note LIKE 'DAMA:%' THEN 'dama'
+                 ELSE 'bingo' END AS game,
+            SUM(CASE WHEN t.type = 'GAME_ENTRY' THEN 1 ELSE -1 END) AS games,
+            SUM((CASE WHEN t.type = 'GAME_ENTRY' THEN t.amount ELSE -t.amount END) * COALESCE(st.commission_percent, 10) / 100) AS commission
+       FROM transactions t
+       LEFT JOIN game_rooms gr ON gr.id = t.game_room_id
+       LEFT JOIN stake_tiers st ON st.id = gr.stake_tier_id
+      WHERE t.user_id = $1 AND t.type IN ('GAME_ENTRY', 'GAME_REFUND') AND t.status = 'COMPLETED' AND t.amount > 0
+      GROUP BY 1`,
     [userId]
   );
-  if (Number(played.rows[0].games) < GAMES_BEFORE_UNLOCK) return;
+  const oneGameEnough = played.rows.some((r) => Number(r.games) >= GAMES_TO_UNLOCK[r.game]);
+  const commission = played.rows.reduce((sum, r) => sum + Number(r.commission), 0);
+  if (!oneGameEnough && commission < COMMISSION_TO_UNLOCK) return;
 
   await client.query('UPDATE wallets SET locked_balance = 0, updated_at = now() WHERE user_id = $1 AND locked_balance > 0', [userId]);
 }
 
 module.exports = {
   FIRST_JOIN_BONUS,
+  GAMES_TO_UNLOCK,
+  COMMISSION_TO_UNLOCK,
+  BONUS_LOCK_MESSAGE,
   REFERRAL_BONUS,
   requestVirtualDeposit,
   requestVirtualWithdrawal,

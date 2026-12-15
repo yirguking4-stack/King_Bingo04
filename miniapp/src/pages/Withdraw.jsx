@@ -62,7 +62,7 @@ export default function Withdraw({ wallet, onBack, onRefresh }) {
     }
     const locked = Number(wallet?.locked_balance || 0);
     if (amt > available && locked > 0 && amt <= Number(wallet?.balance || 0)) {
-      setError('ቦነስዎን ለማውጣት እባክዎ ቢያንስ ሁለት ጨዋታዎችን ይጫወቱ።');
+      setError('ቦነስዎን ለማውጣት ቢያንስ 5 እና ከዛ በላይ ጨዋታዎችን ይጫወቱ።');
       return;
     }
     if (amt > available) {

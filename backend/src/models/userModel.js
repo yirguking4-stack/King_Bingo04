@@ -70,6 +70,8 @@ async function registerUser({ telegramId, username, firstName, lastName, phoneNu
     const user = insertUser.rows[0];
 
     await client.query('INSERT INTO wallets (user_id, balance, locked_balance) VALUES ($1, 0, 0)', [user.id]);
+    // welcome bonus: credited (locked) the moment the registration is complete
+    await require('./walletModel').grantFirstJoinBonus(client, user.id);
 
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, metadata)

@@ -154,6 +154,17 @@ router.post('/deposit-request', requireAuth, async (req, res) => {
   );
 
   res.status(201).json({ message: '✅ በማረጋገጥ ላይ ነው… (Please wait a moment)', transaction: tx });
+
+  // first deposit request of a player who still has the locked welcome bonus: one reminder
+  query(
+    `SELECT (SELECT COUNT(*) FROM transactions WHERE user_id = $1 AND type = 'VIRTUAL_DEPOSIT') AS deposits,
+            (SELECT locked_balance FROM wallets WHERE user_id = $1) AS locked`,
+    [req.user.id]
+  )
+    .then((r) => {
+      if (Number(r.rows[0].deposits) === 1 && Number(r.rows[0].locked) > 0) require('../utils/balanceNotify').notifyBonusLocked(req.user.id, false);
+    })
+    .catch(() => {});
 });
 
 router.post('/withdrawal-request', requireAuth, async (req, res) => {
@@ -169,7 +180,10 @@ router.post('/withdrawal-request', requireAuth, async (req, res) => {
     notifyAdmins(withdrawalAlertText({ user: req.user, amount: amt, note }), 'WITHDRAWAL', { txId: tx.id, agentIds: 'ALL' });
     res.status(201).json({ message: 'Withdrawal request submitted. Awaiting admin approval.', transaction: tx });
   } catch (err) {
-    if (err.code === 'INSUFFICIENT_BALANCE') return res.status(400).json({ error: err.message });
+    if (err.code === 'INSUFFICIENT_BALANCE') {
+      if (err.bonusLocked) require('../utils/balanceNotify').notifyBonusLocked(req.user.id); // first blocked withdrawal: also a bot message
+      return res.status(400).json({ error: err.message });
+    }
     throw err;
   }
 });

@@ -94,7 +94,7 @@ export default function LudoLobby({ lobby, mine, balance, connected, busy, offse
           ))}
         </div>
         <div className="lu-muted" style={{ marginTop: 8, textAlign: 'center' }}>
-          {bet === 0 ? 'ነፃ ጨዋታ — ምንም ክፍያ የለውም' : `አሸናፊው የሚያገኘው ${Math.round(bet * capacity * 0.9 * 100) / 100} ETB (ከእያንዳንዱ ተጫዋች 10% ኮሚሽን ተቀንሶ)`}
+          {bet === 0 ? 'ነፃ ጨዋታ — ምንም ክፍያ የለውም' : `አሸናፊው የሚያገኘው ${Math.round(bet * capacity * 0.9 * 100) / 100} ETB`}
         </div>
       </div>
 

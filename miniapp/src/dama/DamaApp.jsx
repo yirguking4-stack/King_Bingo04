@@ -200,10 +200,8 @@ function Lobby({ cfg, lobby, mine, history, offset, balance, connected, busy, on
         {sel && (
           <div className="dm-payout">
             <div><span>የእርስዎ ውርርድ</span><b>{fmt(sel.bet)} ETB</b></div>
-            <div><span>ጠቅላላ ድምር (pot)</span><b>{fmt(sel.pot)} ETB</b></div>
-            <div><span>ኮሚሽን {cfg.commissionPercent}%</span><b>{fmt(sel.commission)} ETB</b></div>
             <div className="win"><span>አሸናፊ ይቀበላል</span><b>{fmt(sel.prize)} ETB</b></div>
-            <p className="dm-muted">አቻ ከሆነ ሙሉ ውርርድዎ ይመለሳል። ተጋጣሚ ካልተገኘ ክፍያው ይመለሳል፤ ኮሚሽን አይቆረጥም። ተራዎ {cfg.turnSeconds} ሰከንድ ነው።</p>
+            <p className="dm-muted">አቻ ከሆነ ሙሉ ውርርድዎ ይመለሳል። ተጋጣሚ ካልተገኘ ክፍያው ይመለሳል። ተራዎ {cfg.turnSeconds} ሰከንድ ነው።</p>
           </div>
         )}
         <button className="dm-btn" disabled={!sel || short || busy || !cfg?.enabled || !!running} onClick={() => onCreate(sel.bet)}>
@@ -233,7 +231,7 @@ function Lobby({ cfg, lobby, mine, history, offset, balance, connected, busy, on
         {history?.map((h) => (
           <div className="dm-hist" key={h.code}>
             <div><b className={h.result.toLowerCase()}>{h.result === 'WIN' ? '🏆 አሸነፉ' : h.result === 'LOSS' ? '✖ ተሸነፉ' : h.result === 'DRAW' ? '🤝 አቻ' : '↩ ተሰርዟል'}</b> · vs {h.opponent || '—'}</div>
-            <div className="dm-muted">ውርርድ {fmt(h.bet)} · pot {fmt(h.pot)} · ኮሚሽን {fmt(h.commission)} · ተቀበሉ {fmt(h.payout)} · {h.net >= 0 ? '+' : ''}{fmt(h.net)} ETB · {REASONS[h.reason] || h.reason || ''}</div>
+            <div className="dm-muted">ውርርድ {fmt(h.bet)} · ተቀበሉ {fmt(h.payout)} · {h.net >= 0 ? '+' : ''}{fmt(h.net)} ETB · {REASONS[h.reason] || h.reason || ''}</div>
           </div>
         ))}
       </div>
@@ -280,8 +278,8 @@ function Room({ state, offset, me, connected, send, busy, onCancel, onLobby, onS
         <div className="dm-muted">{REASONS[state.endReason] || ''}</div>
         <div className="dm-payout">
           <div><span>ውርርድ</span><b>{fmt(state.bet)} ETB</b></div>
-          {!cancelled && !state.isDraw && <><div><span>ጠቅላላ pot</span><b>{fmt(state.pot)} ETB</b></div><div><span>ኮሚሽን {state.commissionPercent}%</span><b>{fmt(state.commission)} ETB</b></div><div className="win"><span>አሸናፊው ተቀበለ</span><b>{fmt(state.paid)} ETB</b></div></>}
-          {(cancelled || state.isDraw) && <div className="win"><span>ተመላሽ (ኮሚሽን የለም)</span><b>{fmt(state.bet)} ETB</b></div>}
+          {!cancelled && !state.isDraw && <><div className="win"><span>አሸናፊው ተቀበለ</span><b>{fmt(state.paid)} ETB</b></div></>}
+          {(cancelled || state.isDraw) && <div className="win"><span>ተመላሽ</span><b>{fmt(state.bet)} ETB</b></div>}
         </div>
         <button className="dm-btn" disabled={busy} onClick={() => onSearchAgain(state.bet)}>እንደገና ፈልግ ({fmt(state.bet)} ETB)</button>
         <button className="dm-link" onClick={onLobby}>ወደ ምናሌ</button>
