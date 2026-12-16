@@ -22,13 +22,17 @@ export default function Profile({ profile }) {
   const supportUsername = String(import.meta.env.VITE_SUPPORT_USERNAME || '').replace(/^@/, '').trim();
 
   const shareText =
-    '👑🎰 KING BINGO — ዕድልዎ ዛሬ ሊከፈት ይችላል! 🎰👑\n' +
-    'ተጫውተው ያሸንፉ፣ ሽልማትዎን ይውሰዱ!\n\n' +
-    '✍️ ተመዝግበው በመጀመሪያ Deposit 50 ETB Bonus ያገኛሉ።\n' +
-    '✍️ ሌላ ሰው ሲጋብዙ 👉 የጋበዙት ሰው የእርሶን player_ID ተጠቅሞ ከተመዘገበ እና የመጀመሪያውን Deposit ሲያደርግ ለእርሶ 20 ETB ኮሚሽን ያገኛሉ።\n' +
-    (supportUsername ? `✅ ለበለጠ መረጃ ➡ @${supportUsername}\n` : '') +
-    '🏆 እንዳያመልጣችሁ!\n\n' +
-    '👇 አሁን ይቀላቀሉ';
+    '👑በ KING BINGO📲\n' +
+    '✅ BINGO  🎰\n' +
+    '✅ LUDO 🎲\n' +
+    '✅ DAMA ♟ እየተጫወቱ እና እየተዝናኑ ገንዘብ ይስሩ ፈታ ይበሉ።\n' +
+    '🕓ተጫውተው ያሸንፉ፣ ሽልማትዎን ይውሰዱ!\n\n' +
+    '✍️ መጀመሪያ ሲመዘገቡ 50 ETB Bonus ያገኛሉ።\n' +
+    '✍️ ሌላ ሰው ሲጋብዙ ደግሞ ዳጎስ ያለ ገንዘብ  ያገኛሉ።\n' +
+    '✍️ በተጨማሪም በጋበዟቸው ሰዎች ብዛት መጠን በየሳምንቱ እሁድ እሁድ ከ 1,000 ብር እስከ 10,000 ብር ድረስ ይሸለማሉ።\n' +
+    '👍እንዳያመልጦት!\n' +
+    `✅ ለበለጠ መረጃ ➡ @${supportUsername || 'KingSupport07'}\n` +
+    '👇 አሁን ይመዝገቡ 👇';
 
   function copyLink() {
     navigator.clipboard?.writeText(`${shareText}\n${referralLink}`);
