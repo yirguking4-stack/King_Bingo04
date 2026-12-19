@@ -50,7 +50,7 @@ router.post('/register', async (req, res) => {
   if (already) return res.status(409).json({ error: 'Already registered', userId5d: already.user_id_5d });
 
   let cleanReferral = null;
-  if (referredBy && /^[0-9]{5}$/.test(referredBy)) cleanReferral = referredBy;
+  cleanReferral = require('../utils/referralCode').classify(referredBy).value;
 
   const newUser = await userModel.registerUser({
     telegramId,

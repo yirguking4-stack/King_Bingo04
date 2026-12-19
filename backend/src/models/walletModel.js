@@ -1,6 +1,6 @@
 const { withTransaction } = require('../config/db');
 
-const FIRST_JOIN_BONUS = 50.0; // welcome bonus credited at registration, locked until the player played enough paid games
+const FIRST_JOIN_BONUS = 30.0; // first-deposit bonus: added to the balance when the player's first deposit is approved (locked part, see below)
 // The welcome bonus unlocks when EITHER
 //   (1) the player played enough paid games of ONE game: Bingo 5, Ludo 3 or Dama 2, OR
 //   (2) the games of every kind together brought the platform COMMISSION_TO_UNLOCK ETB of commission from THIS player
@@ -118,8 +118,8 @@ async function reviewTransaction(transactionId, adminUserId, decision) {
           [tx.user_id]
         );
         if (Number(priorDeposits.rows[0].count) === 0) {
-          // The welcome bonus is now paid at REGISTRATION. Only players who registered before that change and never got
-          // it still receive it here, once (they were promised it at their first deposit).
+          // First-deposit bonus (30 ETB), once per player. Players who already received a bonus earlier (the short-lived
+          // 50 ETB registration bonus) do not get a second one.
           const hadBonus = await client.query(`SELECT 1 FROM transactions WHERE user_id = $1 AND type = 'FIRST_JOIN_BONUS' LIMIT 1`, [tx.user_id]);
           if (hadBonus.rowCount === 0) {
             await grantFirstJoinBonus(client, tx.user_id);

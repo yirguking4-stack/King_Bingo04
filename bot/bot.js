@@ -276,7 +276,7 @@ async function handleStart(msg, match) {
     return bot.sendMessage(chatId, USERNAME_REQUIRED_TEXT);
   }
 
-  const ref = param && /^[0-9]{5}$/.test(param) ? param : null;
+  const ref = param && /^([0-9]{5}|[A-Za-z][A-Za-z0-9_]{1,19})$/.test(param) ? param : null; // Player ID or promoter name
 
   // true = registered, false = new user, null = could not find out (backend asleep / error)
   let registered = null;

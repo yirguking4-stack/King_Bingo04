@@ -89,18 +89,21 @@ router.post('/register', async (req, res) => {
       return res.status(409).json({ error: 'ይህ ስልክ ቁጥር ቀድሞ ተመዝግቧል።' });
     }
 
-    // Invitation ID is optional, but if the player typed one it must be a real Player ID.
+    // Invitation ID is optional: a real Player ID (5 digits) or a promoter name from a promoter link (MRLAW).
     let cleanReferral = null;
     const typedReferral = String(referredBy ?? '').trim();
     if (typedReferral) {
-      if (!/^[0-9]{5}$/.test(typedReferral)) {
+      const code = require('../utils/referralCode').classify(typedReferral);
+      if (!code.type) {
         return res.status(400).json({ error: 'Invitation ID 5 ቁጥር መሆን አለበት (ለምሳሌ 00005)።' });
       }
-      const inviter = await userModel.findByUserId5d(typedReferral);
-      if (!inviter) {
-        return res.status(400).json({ error: `Invitation ID ${typedReferral} አልተገኘም። ትክክለኛውን ያስገቡ ወይም ባዶ ይተዉት።` });
+      if (code.type === 'player') {
+        const inviter = await userModel.findByUserId5d(code.value);
+        if (!inviter) {
+          return res.status(400).json({ error: `Invitation ID ${code.value} አልተገኘም። ትክክለኛውን ያስገቡ ወይም ባዶ ይተዉት።` });
+        }
       }
-      cleanReferral = typedReferral;
+      cleanReferral = code.value;
     }
 
     const newUser = await userModel.registerUser({
@@ -111,8 +114,6 @@ router.post('/register', async (req, res) => {
       phoneNumber: cleanPhone,
       referredBy: cleanReferral,
     });
-
-    require('../utils/balanceNotify').notifyWelcomeBonus(newUser.id, require('../models/walletModel').FIRST_JOIN_BONUS);
 
     const token = jwt.sign(
       { sub: newUser.id, telegram_id: newUser.telegram_id, user_id_5d: newUser.user_id_5d, is_admin: false },

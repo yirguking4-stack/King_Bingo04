@@ -63,6 +63,8 @@ server.listen(PORT, () => {
   console.log(`[king-bingo] backend listening on port ${PORT}`);
   console.log(`[king-bingo] WebSocket endpoint: ws://localhost:${PORT}/ws`);
 
+  require('./utils/referralCode').ensureReferralColumn().catch((e) => console.error('[referral] column setup failed:', e.message));
+
   // alert messages (waiting player, ቀጠሮ) delete themselves from the chats when their time is up
   require('./utils/trackedMessages').startSweeper();
 

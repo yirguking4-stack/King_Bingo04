@@ -27,7 +27,7 @@ export default function Profile({ profile }) {
     '✅ LUDO 🎲\n' +
     '✅ DAMA ♟ እየተጫወቱ እና እየተዝናኑ ገንዘብ ይስሩ ፈታ ይበሉ።\n' +
     '🕓ተጫውተው ያሸንፉ፣ ሽልማትዎን ይውሰዱ!\n\n' +
-    '✍️ መጀመሪያ ሲመዘገቡ 50 ETB Bonus ያገኛሉ።\n' +
+    '✍️ በመጀመሪያ Deposit ሲያደርጉ 30 ETB Bonus ያገኛሉ።\n' +
     '✍️ ሌላ ሰው ሲጋብዙ ደግሞ ዳጎስ ያለ ገንዘብ  ያገኛሉ።\n' +
     '✍️ በተጨማሪም በጋበዟቸው ሰዎች ብዛት መጠን በየሳምንቱ እሁድ እሁድ ከ 1,000 ብር እስከ 10,000 ብር ድረስ ይሸለማሉ።\n' +
     '👍እንዳያመልጦት!\n' +
@@ -75,7 +75,7 @@ export default function Profile({ profile }) {
       </div>
 
       <div className="ticket-card">
-        <div className="field-label">ጓደኛዎን ይጋብዙ፦ የተጋበዘው ሰው የመጀመሪያውን deposit ሲያደርግ 10.00 ETB ያገኛሉ (ለአንድ ሰው አንድ ጊዜ ብቻ)</div>
+        <div className="field-label">ጓደኛዎን ይጋብዙ፦ የተጋበዘው ሰው የመጀመሪያውን deposit ሲያደርግ 20.00 ETB ያገኛሉ (ለአንድ ሰው አንድ ጊዜ ብቻ)</div>
         <div style={{ display: 'flex', gap: 8 }}>
           <input className="text-input" style={{ marginBottom: 0 }} readOnly value={referralLink} />
           <button className="btn-secondary" style={{ width: 'auto', padding: '0 14px' }} onClick={copyLink}>

@@ -61,7 +61,7 @@ export default function Users({ perms = {} }) {
         <tbody>
           {users.map((u) => (
             <tr key={u.id}>
-              <td>{u.user_id_5d}{u.referred_by ? <span title={`Invited by Player ID ${u.referred_by}`} style={{ color: 'var(--admin-muted)' }}>({u.referred_by})</span> : null}</td>
+              <td>{u.user_id_5d}{u.referred_by ? <span title={/^[0-9]{5}$/.test(u.referred_by) ? `Invited by Player ID ${u.referred_by}` : `Came from promoter ${u.referred_by}`} style={{ color: 'var(--admin-muted)' }}>({u.referred_by})</span> : null}</td>
               <td>@{u.username}</td>
               <td>{u.balance}</td>
               <td>{u.locked_balance}</td>

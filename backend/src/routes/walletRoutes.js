@@ -27,7 +27,7 @@ function parseScreenshot(raw) {
 
 const router = express.Router();
 
-const MIN_DEPOSIT = 25.0;
+const MIN_DEPOSIT = 50.0;
 const MAX_DEPOSIT = 10000.0;
 const MIN_WITHDRAWAL = 50.0;
 const MAX_WITHDRAWAL = 10000.0;

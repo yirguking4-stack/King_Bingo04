@@ -4,7 +4,7 @@ import { hapticSuccess, hapticError } from '../services/telegram';
 import MethodPicker, { MethodBadge } from '../components/MethodPicker';
 
 const QUICK_AMOUNTS = [50, 70, 100, 150, 200];
-const MIN_DEPOSIT = 25;
+const MIN_DEPOSIT = 50;
 const MAX_DEPOSIT = 10000;
 
 // Sender account, checked for the method the player chose. Returns the cleaned value, or null if invalid (same rule as the server).

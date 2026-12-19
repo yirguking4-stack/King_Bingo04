@@ -12,7 +12,7 @@ export default function Onboarding({ telegramProfile, referralCandidate, onRegis
   // Invitation ID: filled automatically from the invite link, but the player can change or clear it.
   const [inviter, setInviter] = useState(() => {
     const fromLink = referralCandidate || getStartParam() || new URLSearchParams(window.location.search).get('ref') || '';
-    return /^[0-9]{5}$/.test(String(fromLink)) ? String(fromLink) : '';
+    return /^([0-9]{5}|[A-Za-z][A-Za-z0-9_]{1,19})$/.test(String(fromLink)) ? String(fromLink).toUpperCase() : '';
   });
 
   if (blockedMessage) {
@@ -39,8 +39,8 @@ export default function Onboarding({ telegramProfile, referralCandidate, onRegis
       return;
     }
 
-    if (inviter && inviter.length !== 5) {
-      setError('Invitation ID 5 ቁጥር መሆን አለበት (ለምሳሌ 00005)፣ ወይም ባዶ ይተዉት።');
+    if (inviter && !/^([0-9]{5}|[A-Za-z][A-Za-z0-9_]{1,19})$/.test(inviter)) {
+      setError('Invitation ID ትክክል አይደለም (ለምሳሌ 00005)፣ ወይም ባዶ ይተዉት።');
       return;
     }
 
@@ -119,16 +119,16 @@ export default function Onboarding({ telegramProfile, referralCandidate, onRegis
         <label className="field-label">🎟️ Invitation ID (ካለዎት)</label>
         <input
           className="text-input"
-          type="tel"
-          inputMode="numeric"
-          maxLength={5}
+          type="text"
+          autoCapitalize="characters"
+          maxLength={20}
           placeholder="00000"
           value={inviter}
-          onChange={(e) => setInviter(e.target.value.replace(/[^0-9]/g, ''))}
+          onChange={(e) => setInviter(e.target.value.replace(/[^A-Za-z0-9_]/g, '').toUpperCase())}
         />
         <div style={{ fontSize: 12, color: 'var(--color-text-muted)', margin: '-8px 0 14px' }}>
           {inviter
-            ? 'ይህ የጋበዘዎት ሰው Player ID ነው። የሌላ ሰው ID መጠቀም ከፈለጉ ይቀይሩት፣ ወይም ባዶ ያድርጉት።'
+            ? 'ይህ የጋበዘዎት ሰው ኮድ ነው። የሌላ ሰው ID መጠቀም ከፈለጉ ይቀይሩት፣ ወይም ባዶ ያድርጉት።'
             : 'ማንም ካልጋበዘዎት ባዶ ይተዉት።'}
         </div>
 

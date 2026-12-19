@@ -1,4 +1,5 @@
 const { query, withTransaction } = require('../config/db');
+const { classify, ensureReferralColumn } = require('../utils/referralCode');
 
 function pad5(n) {
   return String(n).padStart(5, '0');
@@ -51,12 +52,16 @@ async function findByUserId5d(userId5d) {
  * upstream) and creates their wallet with a 0.00 virtual credit balance.
  */
 async function registerUser({ telegramId, username, firstName, lastName, phoneNumber, referredBy }) {
+  await ensureReferralColumn(); // referred_by can hold a promoter name
   return withTransaction(async (client) => {
-    // guard against duplicate self-referral / invalid referrer
+    // a Player ID must exist; a promoter name (MRLAW) is kept as it is
     let validReferrer = null;
-    if (referredBy) {
-      const ref = await client.query('SELECT user_id_5d FROM users WHERE user_id_5d = $1', [referredBy]);
+    const code = classify(referredBy);
+    if (code.type === 'player') {
+      const ref = await client.query('SELECT user_id_5d FROM users WHERE user_id_5d = $1', [code.value]);
       if (ref.rowCount > 0) validReferrer = ref.rows[0].user_id_5d;
+    } else if (code.type === 'promoter') {
+      validReferrer = code.value;
     }
 
     const userId5d = await generateUnique5DigitId(client);
@@ -70,8 +75,7 @@ async function registerUser({ telegramId, username, firstName, lastName, phoneNu
     const user = insertUser.rows[0];
 
     await client.query('INSERT INTO wallets (user_id, balance, locked_balance) VALUES ($1, 0, 0)', [user.id]);
-    // welcome bonus: credited (locked) the moment the registration is complete
-    await require('./walletModel').grantFirstJoinBonus(client, user.id);
+    // no bonus at registration: the 30 ETB bonus comes with the first approved deposit
 
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, metadata)

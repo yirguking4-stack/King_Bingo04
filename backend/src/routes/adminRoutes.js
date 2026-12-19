@@ -36,7 +36,7 @@ router.get('/users', requirePerm('adjust', 'suspend'), async (req, res) => {
   const params = [];
   if (search) {
     params.push(`%${search}%`);
-    sql += ` WHERE u.username ILIKE $1 OR u.user_id_5d = $2`;
+    sql += ` WHERE u.username ILIKE $1 OR u.user_id_5d = $2 OR u.referred_by ILIKE $1`;
     params.push(search);
   }
   sql += ' ORDER BY u.created_at DESC LIMIT 200';
