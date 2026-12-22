@@ -288,7 +288,7 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
           </div>
           <div className="gr-count">{calledNumbers.length}/75</div>
         </div>
-        <PatternGuide />
+        <PatternGuide stake={stake} />
       </div>
 
       {/* card (left) + chat (right) */}

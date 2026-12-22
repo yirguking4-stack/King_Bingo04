@@ -340,6 +340,11 @@ class RoomManager {
       if (!claimedValid) return { valid: false, reason: 'Claim includes numbers never called' };
 
       const card = entry.card_numbers;
+      let tierCredits = 0;
+      if (room.stake_tier_id) {
+        const tierRes = await client.query('SELECT entry_credits FROM stake_tiers WHERE id = $1', [room.stake_tier_id]);
+        if (tierRes.rowCount > 0) tierCredits = Number(tierRes.rows[0].entry_credits);
+      }
       const result = checkWin(card, markedNumbers);
       if (!result.won) return { valid: false, reason: 'No winning pattern found' };
 
@@ -352,11 +357,8 @@ class RoomManager {
 
       // VIP bonus: on the 50 / 70 / 100 ETB tables, a win where only the winning line's own numbers were called (4 or 5 calls) pays an extra 50% (paid by the house)
       let vipBonus = 0;
-      if (isMinimalWin(card, room.called_numbers || []) && room.stake_tier_id) {
-        const tierRes = await client.query('SELECT entry_credits FROM stake_tiers WHERE id = $1', [room.stake_tier_id]);
-        if (tierRes.rowCount > 0 && Number(tierRes.rows[0].entry_credits) >= 50) {
-          vipBonus = Math.round(Number(room.pot_total) * 0.5 * 100) / 100;
-        }
+      if (tierCredits >= 50 && isMinimalWin(card, room.called_numbers || [])) {
+        vipBonus = Math.round(Number(room.pot_total) * 0.5 * 100) / 100;
       }
 
       const walletRes = await client.query('SELECT * FROM wallets WHERE user_id = $1 FOR UPDATE', [userId]);

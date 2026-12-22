@@ -291,8 +291,9 @@ export default function CardSelect({ tier, wallet, onBack, onJoined }) {
           padding: 9px 0; border-radius: 8px; font-size: 12px; font-weight: 700;
           background: var(--color-bg-elevated); border: 1px solid var(--color-border); color: var(--color-text);
         }
-        .cs-chip.taken { opacity: 0.3; text-decoration: line-through; }
+        .cs-chip.taken { background: #ffffff; color: #0b1118; border-color: #ffffff; }
         .cs-chip.sel { border-color: var(--color-gold); color: var(--color-gold-soft); background: var(--color-bg-card); }
+        .cs-chip.taken.sel { color: #0b1118; background: #ffffff; box-shadow: 0 0 0 2px var(--color-gold); }
         @keyframes cs-fade { from { opacity: 0.3; transform: translateX(6px); } to { opacity: 1; transform: none; } }
       `}</style>
     </div>
