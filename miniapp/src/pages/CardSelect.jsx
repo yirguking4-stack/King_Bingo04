@@ -144,6 +144,15 @@ export default function CardSelect({ tier, wallet, onBack, onJoined }) {
       </div>
 
 
+      {Number(tier.entry_credits) >= 50 && (
+        <div className="notice" style={{ marginBottom: 12 }}>
+          👑 <b>VIP</b> — በማሸነፊያ ቁጥሮች ብቻ ካሸነፉ (ሌላ ቁጥር ሳይጠራ) 50% ቦነስ ያገኛሉ!
+          <div style={{ fontSize: 12, marginTop: 4, color: 'var(--color-text-muted)' }}>
+            Win using only your winning line's numbers (4–5 calls) and get +50% bonus.
+          </div>
+        </div>
+      )}
+
       {joined && (
         <div className="notice" style={{ marginBottom: 12 }}>
           You already hold card #{joined.cardId} at this table.{' '}

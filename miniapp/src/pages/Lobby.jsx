@@ -52,6 +52,9 @@ export default function Lobby({ wallet, onPickTier, onBack }) {
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 22 }}>
                   {tier.entry_credits} <span style={{ fontSize: 13, color: 'var(--color-teal)' }}>ETB</span>
                 </div>
+                {Number(tier.entry_credits) >= 50 && (
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-gold-soft)', marginTop: 2 }}>👑 VIP</div>
+                )}
                 <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span
                     style={{

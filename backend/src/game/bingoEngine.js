@@ -144,6 +144,26 @@ function checkWin(card, markedNumbers) {
 }
 
 /**
+ * VIP check: true when the ONLY numbers called so far are exactly the numbers of one complete line of this card
+ * (row / column / diagonal / four corners; the free centre needs no call). That is 4 calls for a diagonal,
+ * the four corners and the centre row / column, and 5 calls for any other row or column.
+ */
+function isMinimalWin(card, calledNumbers) {
+  const grid = toGrid(card);
+  const called = new Set(calledNumbers);
+  const lines = [];
+  for (let r = 0; r < 5; r++) lines.push(grid[r]);
+  for (let c = 0; c < 5; c++) lines.push(grid.map((row) => row[c]));
+  lines.push([0, 1, 2, 3, 4].map((i) => grid[i][i]));
+  lines.push([0, 1, 2, 3, 4].map((i) => grid[i][4 - i]));
+  lines.push([grid[0][0], grid[0][4], grid[4][0], grid[4][4]]);
+  return lines.some((line) => {
+    const nums = line.filter((n) => n !== 0);
+    return nums.length === called.size && nums.every((n) => called.has(n));
+  });
+}
+
+/**
  * Draws the next number not yet called for a room.
  */
 function drawNextNumber(alreadyCalled) {
@@ -167,4 +187,4 @@ function computePot(entryCredits, playerCount, commissionPercent) {
   return { gross, commission, netPot };
 }
 
-module.exports = { CARD_COUNT, CARD_POOL, getCardById, generateCard, toGrid, checkWin, drawNextNumber, computePot, COLUMN_RANGES };
+module.exports = { CARD_COUNT, CARD_POOL, getCardById, generateCard, toGrid, checkWin, isMinimalWin, drawNextNumber, computePot, COLUMN_RANGES };
