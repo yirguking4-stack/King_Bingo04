@@ -6,7 +6,9 @@ const { canAnnounce } = require('../utils/announce');
 const router = express.Router();
 
 router.get('/me', requireAuth, async (req, res) => {
-  const walletRes = await query('SELECT balance, locked_balance FROM wallets WHERE user_id = $1', [req.user.id]);
+  await require('../utils/welcomeBonus').ensureWelcomeColumn();
+  // locked_balance = every locked part (first-deposit bonus + welcome bonus), so older screens keep working
+  const walletRes = await query('SELECT balance, locked_balance + welcome_locked AS locked_balance, welcome_locked FROM wallets WHERE user_id = $1', [req.user.id]);
   const gameCountRes = await query(
     `SELECT COUNT(*) FROM game_entries WHERE user_id = $1`,
     [req.user.id]

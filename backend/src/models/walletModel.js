@@ -1,4 +1,5 @@
 const { withTransaction } = require('../config/db');
+const welcome = require('../utils/welcomeBonus');
 
 const FIRST_JOIN_BONUS = 30.0; // first-deposit bonus: added to the balance when the player's first deposit is approved (locked part, see below)
 // The welcome bonus unlocks when EITHER
@@ -60,12 +61,17 @@ async function requestVirtualWithdrawal(userId, amount, note) {
   return withTransaction(async (client) => {
     const walletRes = await client.query('SELECT * FROM wallets WHERE user_id = $1 FOR UPDATE', [userId]);
     const wallet = walletRes.rows[0];
-    const withdrawable = Number(wallet.balance) - Number(wallet.locked_balance);
+    await welcome.ensureWelcomeColumn();
+    const walletRes2 = await client.query('SELECT welcome_locked FROM wallets WHERE user_id = $1', [userId]);
+    const welcomeLocked = Number(walletRes2.rows[0].welcome_locked);
+    const withdrawable = Math.max(0, Number(wallet.balance) - Number(wallet.locked_balance) - welcomeLocked);
 
     if (amount > withdrawable) {
-      const lockedBonus = Number(wallet.locked_balance) > 0 && amount <= Number(wallet.balance);
+      const lockedBonus = (Number(wallet.locked_balance) > 0 || welcomeLocked > 0) && amount <= Number(wallet.balance);
       const err = new Error(
-        lockedBonus ? BONUS_LOCK_MESSAGE : 'ማውጣት የሚችሉት ቀሪ ሂሳብ (ETB) በቂ አይደለም'
+        lockedBonus
+          ? (Number(wallet.locked_balance) > 0 ? BONUS_LOCK_MESSAGE : welcome.WELCOME_LOCK_MESSAGE)
+          : 'ማውጣት የሚችሉት ቀሪ ሂሳብ (ETB) በቂ አይደለም'
       );
       err.code = 'INSUFFICIENT_BALANCE';
       err.bonusLocked = lockedBonus;
@@ -120,7 +126,7 @@ async function reviewTransaction(transactionId, adminUserId, decision) {
         if (Number(priorDeposits.rows[0].count) === 0) {
           // First-deposit bonus (30 ETB), once per player. Players who already received a bonus earlier (the short-lived
           // 50 ETB registration bonus) do not get a second one.
-          const hadBonus = await client.query(`SELECT 1 FROM transactions WHERE user_id = $1 AND type = 'FIRST_JOIN_BONUS' LIMIT 1`, [tx.user_id]);
+          const hadBonus = await client.query(`SELECT 1 FROM transactions WHERE user_id = $1 AND type = 'FIRST_JOIN_BONUS' AND reference_note IS DISTINCT FROM '${welcome.WELCOME_NOTE}' LIMIT 1`, [tx.user_id]);
           if (hadBonus.rowCount === 0) {
             await grantFirstJoinBonus(client, tx.user_id);
             notices.push({ userId: tx.user_id, amount: FIRST_JOIN_BONUS, reason: 'FIRST_JOIN_BONUS' });
@@ -223,16 +229,21 @@ async function grantReferralBonusIfEligible(client, newUserId) {
  * all three games and also counts games a player played earlier, with no schema change.
  */
 async function unlockBonusAfterGames(client, userId) {
-  const peek = await client.query('SELECT locked_balance FROM wallets WHERE user_id = $1', [userId]);
-  if (!peek.rowCount || Number(peek.rows[0].locked_balance) <= 0) return;
+  await welcome.ensureWelcomeColumn();
+  const peek = await client.query('SELECT locked_balance, welcome_locked FROM wallets WHERE user_id = $1', [userId]);
+  if (!peek.rowCount) return;
+  const hasLocked = Number(peek.rows[0].locked_balance) > 0;
+  const hasWelcome = Number(peek.rows[0].welcome_locked) > 0;
+  if (!hasLocked && !hasWelcome) return;
 
-  // per game kind: net number of paid games (entries minus refunds) and the commission they brought
+  // per game kind: net number of paid games (entries minus refunds), the commission they brought and the net stake
   const played = await client.query(
     `SELECT CASE WHEN t.reference_note LIKE 'LUDO:%' THEN 'ludo'
                  WHEN t.reference_note LIKE 'DAMA:%' THEN 'dama'
                  ELSE 'bingo' END AS game,
             SUM(CASE WHEN t.type = 'GAME_ENTRY' THEN 1 ELSE -1 END) AS games,
-            SUM((CASE WHEN t.type = 'GAME_ENTRY' THEN t.amount ELSE -t.amount END) * COALESCE(st.commission_percent, 10) / 100) AS commission
+            SUM((CASE WHEN t.type = 'GAME_ENTRY' THEN t.amount ELSE -t.amount END) * COALESCE(st.commission_percent, 10) / 100) AS commission,
+            SUM(CASE WHEN t.type = 'GAME_ENTRY' THEN t.amount ELSE -t.amount END) AS stake
        FROM transactions t
        LEFT JOIN game_rooms gr ON gr.id = t.game_room_id
        LEFT JOIN stake_tiers st ON st.id = gr.stake_tier_id
@@ -240,11 +251,20 @@ async function unlockBonusAfterGames(client, userId) {
       GROUP BY 1`,
     [userId]
   );
-  const oneGameEnough = played.rows.some((r) => Number(r.games) >= GAMES_TO_UNLOCK[r.game]);
-  const commission = played.rows.reduce((sum, r) => sum + Number(r.commission), 0);
-  if (!oneGameEnough && commission < COMMISSION_TO_UNLOCK) return;
 
-  await client.query('UPDATE wallets SET locked_balance = 0, updated_at = now() WHERE user_id = $1 AND locked_balance > 0', [userId]);
+  if (hasLocked) {
+    const oneGameEnough = played.rows.some((r) => Number(r.games) >= GAMES_TO_UNLOCK[r.game]);
+    const commission = played.rows.reduce((sum, r) => sum + Number(r.commission), 0);
+    if (oneGameEnough || commission >= COMMISSION_TO_UNLOCK) {
+      await client.query('UPDATE wallets SET locked_balance = 0, updated_at = now() WHERE user_id = $1 AND locked_balance > 0', [userId]);
+    }
+  }
+  if (hasWelcome) {
+    const stake = played.rows.reduce((sum, r) => sum + Number(r.stake), 0);
+    if (stake >= welcome.WELCOME_TURNOVER) {
+      await client.query('UPDATE wallets SET welcome_locked = 0, updated_at = now() WHERE user_id = $1 AND welcome_locked > 0', [userId]);
+    }
+  }
 }
 
 module.exports = {

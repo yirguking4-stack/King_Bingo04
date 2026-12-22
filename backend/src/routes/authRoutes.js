@@ -115,6 +115,8 @@ router.post('/register', async (req, res) => {
       referredBy: cleanReferral,
     });
 
+    try { require('../utils/balanceNotify').notifyWelcomeBonus(newUser.id, require('../utils/welcomeBonus').WELCOME_BONUS); } catch (_) {}
+
     const token = jwt.sign(
       { sub: newUser.id, telegram_id: newUser.telegram_id, user_id_5d: newUser.user_id_5d, is_admin: false },
       process.env.JWT_SECRET,

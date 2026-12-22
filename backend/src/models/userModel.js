@@ -1,5 +1,6 @@
 const { query, withTransaction } = require('../config/db');
 const { classify, ensureReferralColumn } = require('../utils/referralCode');
+const { ensureWelcomeColumn, grantWelcomeBonus } = require('../utils/welcomeBonus');
 
 function pad5(n) {
   return String(n).padStart(5, '0');
@@ -53,6 +54,7 @@ async function findByUserId5d(userId5d) {
  */
 async function registerUser({ telegramId, username, firstName, lastName, phoneNumber, referredBy }) {
   await ensureReferralColumn(); // referred_by can hold a promoter name
+  await ensureWelcomeColumn();
   return withTransaction(async (client) => {
     // a Player ID must exist; a promoter name (MRLAW) is kept as it is
     let validReferrer = null;
@@ -75,7 +77,7 @@ async function registerUser({ telegramId, username, firstName, lastName, phoneNu
     const user = insertUser.rows[0];
 
     await client.query('INSERT INTO wallets (user_id, balance, locked_balance) VALUES ($1, 0, 0)', [user.id]);
-    // no bonus at registration: the 30 ETB bonus comes with the first approved deposit
+    await grantWelcomeBonus(client, user.id); // 20 ETB welcome bonus (playable, withdrawable only after the turnover)
 
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, metadata)

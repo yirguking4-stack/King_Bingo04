@@ -97,8 +97,13 @@ function notifyAdminAdjust({ userId, direction, amount, reason }) {
 }
 
 /** A player won a game. */
-function notifyPrize(userId, amount) {
-  send(userId, (bal) => ['🏆 እንኳን ደስ አለዎት! BINGO አሸንፈዋል', `💰 +${fmt(amount)} ETB`, balanceLine(bal)].join('\n'));
+function notifyPrize(userId, amount, vipBonus = 0) {
+  send(userId, (bal) =>
+    ['🏆 እንኳን ደስ አለዎት! BINGO አሸንፈዋል', `💰 +${fmt(amount)} ETB`]
+      .concat(vipBonus > 0 ? [`👑 VIP bonus +${fmt(vipBonus)} ETB ተካትቷል`] : [])
+      .concat([balanceLine(bal)])
+      .join('\n')
+  );
 }
 
 /** A game was cancelled and the entry fee was returned. */
@@ -106,14 +111,10 @@ function notifyRefund(userId, amount) {
   send(userId, (bal) => ['↩️ ጨዋታው ተሰርዟል፣ የመግቢያ ክፍያዎ ተመልሷል', `💰 +${fmt(amount)} ETB`, balanceLine(bal)].join('\n'));
 }
 
-/** Right after a registration is completed: the welcome bonus (locked) has been credited. */
+/** Right after a registration is completed: the welcome bonus has been credited, plus an invitation to the first-deposit bonus. */
 function notifyWelcomeBonus(userId, amount) {
-  send(userId, (bal) =>
-    [
-      '🎉 እንኳን ደህና መጡ! ምዝገባዎ ተጠናቋል።',
-      `🎁 የምዝገባ ሽልማት +${fmt(amount)} ETB ወደ አካውንትዎ ገብቷል።`,
-      balanceLine(bal),
-    ].join('\n')
+  send(userId, () =>
+    ['ምዝገባው ተጠናቋል። Welcome Bonus ' + fmt(amount) + ' ብር ደርሶታል', '', 'የመጀመሪያ ዲፖዚትዎን አድርገው 30 ብር ቦነስ ይቀበሉ'].join('\n')
   );
 }
 

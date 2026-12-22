@@ -61,8 +61,9 @@ export default function Withdraw({ wallet, onBack, onRefresh }) {
       return;
     }
     const locked = Number(wallet?.locked_balance || 0);
+    const welcomeOnly = Number(wallet?.welcome_locked || 0) >= locked;
     if (amt > available && locked > 0 && amt <= Number(wallet?.balance || 0)) {
-      setError('ቦነስዎን ለማውጣት ቢያንስ 5 እና ከዛ በላይ ጨዋታዎችን ይጫወቱ።');
+      setError(welcomeOnly ? 'ቦነስዎን ለማውጣት ተጨማሪ ጨዋታዎችን ይጫወቱ።' : 'ቦነስዎን ለማውጣት ቢያንስ 5 እና ከዛ በላይ ጨዋታዎችን ይጫወቱ።');
       return;
     }
     if (amt > available) {

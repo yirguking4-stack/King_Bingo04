@@ -78,6 +78,9 @@ export default function WinnerScreen({ result, isMe, onPlayAgain, onExit }) {
         ) : (
           <>
             <div className="ws-won">Won {prize} ETB</div>
+            {Number(result.vipBonus) > 0 && (
+              <div className="ws-won" style={{ fontSize: 14, marginTop: 4 }}>👑 VIP bonus +{Number(result.vipBonus)} ETB</div>
+            )}
             <div className="ws-sub">{kind === 'win' ? '🎉 እንኳን ደስ አለዎት!' : 'ሌላ ተጫዋች አሸንፏል'}</div>
             {result.cardId != null && <div className="ws-cartela">Cartela #{result.cardId}</div>}
 

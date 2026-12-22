@@ -350,9 +350,18 @@ class RoomManager {
         room.pot_total,
       ]);
 
+      // VIP bonus: on the 50 / 70 / 100 ETB tables a win with 4 or fewer numbers called pays an extra 50% of the prize (paid by the house)
+      let vipBonus = 0;
+      if ((room.called_numbers || []).length <= 4 && room.stake_tier_id) {
+        const tierRes = await client.query('SELECT entry_credits FROM stake_tiers WHERE id = $1', [room.stake_tier_id]);
+        if (tierRes.rowCount > 0 && Number(tierRes.rows[0].entry_credits) >= 50) {
+          vipBonus = Math.round(Number(room.pot_total) * 0.5 * 100) / 100;
+        }
+      }
+
       const walletRes = await client.query('SELECT * FROM wallets WHERE user_id = $1 FOR UPDATE', [userId]);
       const wallet = walletRes.rows[0];
-      const newBalance = Number(wallet.balance) + Number(room.pot_total);
+      const newBalance = Number(wallet.balance) + Number(room.pot_total) + vipBonus;
       await client.query('UPDATE wallets SET balance = $2, updated_at = now() WHERE user_id = $1', [
         userId,
         newBalance,
@@ -361,8 +370,16 @@ class RoomManager {
       await client.query(
         `INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, status, game_room_id)
          VALUES ($1, 'PRIZE', $2, $3, $4, 'COMPLETED', $5)`,
-        [userId, room.pot_total, wallet.balance, newBalance, roomId]
+        [userId, room.pot_total, wallet.balance, Number(wallet.balance) + Number(room.pot_total), roomId]
       );
+      if (vipBonus > 0) {
+        await client.query(
+          `INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, status, game_room_id, reference_note)
+           VALUES ($1, 'PRIZE', $2, $3, $4, 'COMPLETED', $5, 'VIP_BONUS')`,
+          [userId, vipBonus, Number(wallet.balance) + Number(room.pot_total), newBalance, roomId]
+        );
+        await client.query('UPDATE game_entries SET prize_credits = prize_credits + $2 WHERE id = $1', [entry.id, vipBonus]);
+      }
 
       await client.query(
         `UPDATE game_rooms SET status = 'FINISHED', ended_at = now(), winner_pattern = $2 WHERE id = $1`,
@@ -379,7 +396,8 @@ class RoomManager {
       const uname = String((userRes.rows[0] && userRes.rows[0].username) || '');
       const winner = {
         pattern: result.pattern,
-        prize: room.pot_total,
+        prize: Number(room.pot_total) + vipBonus,
+        vipBonus,
         userId5d: userRes.rows[0] && userRes.rows[0].user_id_5d,
         usernameMasked: '@' + maskUsername(uname),
         cardId: entry.card_id,
@@ -387,7 +405,7 @@ class RoomManager {
         calledNumbers: room.called_numbers || [],
       };
 
-      return { valid: true, pattern: result.pattern, prize: room.pot_total, userId, winner };
+      return { valid: true, pattern: result.pattern, prize: Number(room.pot_total) + vipBonus, vipBonus, userId, winner };
     }).then(async (result) => {
       if (result.valid) {
         const live = liveRooms.get(roomCode);
@@ -396,7 +414,7 @@ class RoomManager {
         this.broadcast(roomCode, 'winner_declared', result.winner);
         this.broadcast(roomCode, 'game_ended', { roomId, ...result.winner });
         liveRooms.delete(roomCode);
-        notifyPrize(result.userId, result.prize); // Telegram message to the winner
+        notifyPrize(result.userId, result.prize, result.vipBonus); // Telegram message to the winner
       }
       return result;
     });
