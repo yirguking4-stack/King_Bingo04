@@ -252,8 +252,8 @@ export default function CardSelect({ tier, wallet, onBack, onJoined }) {
         .cs-running { text-align: center; font-weight: 800; margin-bottom: 12px; }
         .cs-preview {
           flex: 1; min-width: 0;
-          background: var(--color-bg-card);
-          border: 1px solid var(--color-border);
+          background: #131850;
+          border: 1px solid #3d44a8;
           border-radius: 18px;
           padding: 8px 8px 10px;
           touch-action: pan-y;
@@ -264,35 +264,35 @@ export default function CardSelect({ tier, wallet, onBack, onJoined }) {
           display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
         }
         .cs-number { font-family: var(--font-display); font-weight: 700; font-size: 18px; text-align: center; }
-        .cs-number span { color: var(--color-gold-soft); }
+        .cs-number span { color: #ffc21a; font-size: 30px; }
         .cs-number em {
           font-style: normal; font-size: 11px; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
           color: var(--color-coral); border: 1px solid var(--color-coral);
         }
         .cs-arrow {
           width: 30px; height: 30px; border-radius: 10px; font-size: 20px; line-height: 1;
-          background: var(--color-bg-elevated); border: 1px solid var(--color-border); color: var(--color-text);
+          background: #1a2070; border: 1px solid #3d44a8; color: var(--color-text);
         }
         .cs-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; animation: cs-fade 0.18s ease; }
-        .cs-col-label { text-align: center; font-family: var(--font-display); font-weight: 700; color: var(--color-gold); font-size: 13px; }
+        .cs-col-label { text-align: center; font-family: var(--font-display); font-weight: 700; color: #ffc21a; font-size: 24px; }
         .cs-cell {
           aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 6px;
-          background: var(--color-bg-elevated); border: 1px solid var(--color-border); font-weight: 700; font-size: 12px;
+          background: #1a2070; border: 1px solid #3d44a8; font-weight: 700; font-size: 17px;
         }
-        .cs-cell.free { background: var(--color-gold); color: #23190a; border-color: var(--color-gold); }
+        .cs-cell.free { background: #ffc21a; color: #1a1340; border-color: #ffc21a; }
         .cs-slider { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--color-text-muted); font-size: 12px; }
         .cs-slider input { flex: 1; accent-color: var(--color-gold); height: 28px; }
         .cs-all {
           flex: 0 0 44%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
           height: 330px; overflow-y: auto; padding: 4px; align-content: start;
-          background: var(--color-bg-card); border: 1px solid var(--color-border); border-radius: 14px;
+          background: #131850; border: 1px solid #3d44a8; border-radius: 14px;
         }
         .cs-chip {
           padding: 9px 0; border-radius: 8px; font-size: 12px; font-weight: 700;
-          background: var(--color-bg-elevated); border: 1px solid var(--color-border); color: var(--color-text);
+          background: #1a2070; border: 1px solid #3d44a8; color: var(--color-text);
         }
         .cs-chip.taken { background: #ffffff; color: #0b1118; border-color: #ffffff; }
-        .cs-chip.sel { border-color: var(--color-gold); color: var(--color-gold-soft); background: var(--color-bg-card); }
+        .cs-chip.sel { border: 2px solid #ffc21a; color: #ffc21a; background: #131850; }
         .cs-chip.taken.sel { color: #0b1118; background: #ffffff; box-shadow: 0 0 0 2px var(--color-gold); }
         @keyframes cs-fade { from { opacity: 0.3; transform: translateX(6px); } to { opacity: 1; transform: none; } }
       `}</style>

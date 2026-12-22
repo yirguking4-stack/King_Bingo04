@@ -18,6 +18,7 @@ function patternInfo(p) {
   }
   if (p === 'DIAGONAL_TL_BR') return { label: 'Diagonal ↘', cells: [0, 6, 12, 18, 24] };
   if (p === 'DIAGONAL_TR_BL') return { label: 'Diagonal ↙', cells: [4, 8, 12, 16, 20] };
+  if (p === 'SHORT_CROSS') return { label: 'Short cross', cells: [7, 11, 12, 13, 17] };
   if (p === 'FOUR_CORNERS') return { label: '4 Corners', cells: [0, 4, 20, 24] };
   return { label: p || '—', cells: [] };
 }

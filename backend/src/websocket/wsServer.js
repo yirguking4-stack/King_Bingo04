@@ -125,6 +125,14 @@ function createWsServer(httpServer) {
             break;
           }
 
+          case 'set_auto_win': {
+            // roomCode comes in the message: this can arrive before join_room has finished. Only a seated player's own card is ever auto-claimed.
+            const rc = String((msg.payload && msg.payload.roomCode) || currentRoomCode || '');
+            if (!rc) break;
+            roomManager.setAutoWin(rc, user.sub, Boolean(msg.payload && msg.payload.enabled));
+            break;
+          }
+
           case 'claim_bingo': {
             if (!currentRoomCode || !Array.isArray(msg.payload && msg.payload.markedNumbers)) {
               return ws.send(JSON.stringify({ type: 'claim_result', payload: { valid: false, reason: 'Invalid claim' } }));

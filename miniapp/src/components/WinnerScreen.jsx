@@ -18,6 +18,8 @@ export function winningCells(pattern) {
     for (let i = 0; i < 5; i++) cells.add(`${i}-${4 - i}`);
   } else if (p === 'CENTER_CROSS') {
     for (let i = 0; i < 5; i++) { cells.add(`2-${i}`); cells.add(`${i}-2`); }
+  } else if (p === 'SHORT_CROSS') {
+    ['1-2', '2-1', '2-2', '2-3', '3-2'].forEach((k) => cells.add(k));
   } else if (p === 'FOUR_CORNERS') {
     ['0-0', '0-4', '4-0', '4-4'].forEach((k) => cells.add(k));
   }

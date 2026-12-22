@@ -7,7 +7,6 @@ import { speakCall, speakBingo, isVoiceOn, setVoiceOn, primeVoice, isVoiceReady,
 import WinnerScreen from '../components/WinnerScreen';
 import BingoCard from '../components/BingoCard';
 import PatternGuide from '../components/PatternGuide';
-import RefreshButton from '../components/RefreshButton';
 
 function letterOf(n) {
   if (n <= 15) return 'B';
@@ -15,6 +14,27 @@ function letterOf(n) {
   if (n <= 45) return 'N';
   if (n <= 60) return 'G';
   return 'O';
+}
+
+const AUTO_KEY = 'kb_autowin';
+
+// does the marked set complete a winning pattern? (same rules as the server: row, column, diagonal, 4 corners; short cross on 70 / 100 ETB)
+function hasWin(card, markedList, cross) {
+  if (!card) return false;
+  const cols = ['B', 'I', 'N', 'G', 'O'];
+  const grid = [0, 1, 2, 3, 4].map((r) => cols.map((c) => card[c][r]));
+  const m = new Set(markedList);
+  m.add(0);
+  const ok = (v) => m.has(v);
+  for (let i = 0; i < 5; i++) {
+    if (grid[i].every(ok)) return true;
+    if (grid.every((row) => ok(row[i]))) return true;
+  }
+  if ([0, 1, 2, 3, 4].every((i) => ok(grid[i][i]))) return true;
+  if ([0, 1, 2, 3, 4].every((i) => ok(grid[i][4 - i]))) return true;
+  if ([grid[0][0], grid[0][4], grid[4][0], grid[4][4]].every(ok)) return true;
+  if (cross && [grid[1][2], grid[2][1], grid[2][3], grid[3][2]].every(ok)) return true;
+  return false;
 }
 
 export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlayAgain, onWalletRefresh }) {
@@ -42,6 +62,15 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
   const [chatText, setChatText] = useState('');
   const [chatError, setChatError] = useState(null);
   const chatEndRef = useRef(null);
+  const chatInputRef = useRef(null);
+  const autoClaimedRef = useRef(false);
+  const [autoWin, setAutoWin] = useState(() => {
+    try {
+      return localStorage.getItem(AUTO_KEY) !== '0'; // ON by default
+    } catch {
+      return true;
+    }
+  });
 
   // shows a "tap to enable voice" button if the phone has not allowed sound yet
   useEffect(() => {
@@ -58,6 +87,29 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
     if (!text) return;
     send('chat_message', { text });
     setChatText('');
+    chatInputRef.current?.focus(); // keep the keyboard open for the next message
+  }
+
+  // focus() must run inside the tap itself, otherwise phones do not open the keyboard
+  function toggleChat() {
+    if (chatOpen) {
+      chatInputRef.current?.blur();
+      setChatOpen(false);
+    } else {
+      setChatOpen(true);
+      chatInputRef.current?.focus();
+    }
+  }
+
+  function toggleAuto() {
+    const next = !autoWin;
+    setAutoWin(next);
+    try {
+      localStorage.setItem(AUTO_KEY, next ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+    hapticImpact('light');
   }
 
   function loadRoomState() {
@@ -174,12 +226,34 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
         } else {
           setClaimMsg(`Not yet: ${payload.reason}`);
           hapticError();
+          autoClaimedRef.current = false; // allow another try
         }
         break;
       default:
         break;
     }
   }
+
+  // tell the server about the Auto win switch (it keeps winning for you even if the phone sleeps)
+  useEffect(() => {
+    if (connected) send('set_auto_win', { roomCode, enabled: autoWin });
+  }, [connected, roomCode, autoWin, send]);
+
+  // Auto win: tick every called number that is on my card
+  useEffect(() => {
+    if (!autoWin || !card) return;
+    const onCard = Object.values(card).flat().filter((n) => n !== 0 && calledNumbers.includes(n));
+    setMarked((prev) => (onCard.every((n) => prev.includes(n)) ? prev : [...new Set([...prev, ...onCard])]));
+  }, [autoWin, card, calledNumbers]);
+
+  // Auto win (backup for the server): claim BINGO as soon as the card completes a pattern
+  useEffect(() => {
+    if (!autoWin || status !== 'IN_PROGRESS' || autoClaimedRef.current || result) return;
+    if (hasWin(card, marked, Number(stake) >= 70)) {
+      autoClaimedRef.current = true;
+      send('claim_bingo', { markedNumbers: marked });
+    }
+  }, [autoWin, status, card, marked, stake, result, send]);
 
   const calledSet = useMemo(() => new Set(calledNumbers), [calledNumbers]);
 
@@ -202,28 +276,31 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
     );
   }
 
-  const recent = calledNumbers.slice().reverse().slice(0, 14);
-  while (recent.length < 14) recent.push(null);
+  const recent = calledNumbers.slice().reverse().slice(0, 10);
+  while (recent.length < 10) recent.push(null);
 
   return (
     <div className="gr-root">
       {/* top bar */}
-      <div className="gr-top">
-        <button className="gr-back" onClick={onExit} disabled={status === 'WAITING' || status === 'COUNTDOWN'} style={status === 'WAITING' || status === 'COUNTDOWN' ? { visibility: 'hidden' } : undefined}>← Back</button>
+      <div className="gr-panel gr-top">
         <div className="gr-title"><span className="gr-crown">♛</span>KING BINGO</div>
         <div className="gr-credit">
-          <GameIcon name="wallet" size={20} style={{ verticalAlign: 'middle', marginRight: 4 }} />{balance ?? 0} ETB
-          <RefreshButton size="sm" onRefresh={onWalletRefresh} />
+          <GameIcon name="wallet" size={30} />
+          <span>{Number(balance ?? 0).toFixed(2)} ETB</span>
         </div>
       </div>
 
-      {/* info rows */}
-      <div className="gr-info">
-        <div className="gr-info-row">
-          <span className="gr-gameid">#Game_id: {roomCode}</span>
-          <span className="gr-info-item">👥 {playerCount ?? players.length}:Player</span>
+      {/* info + tools */}
+      <div className="gr-inforow">
+        <div className="gr-panel gr-info">
+          <span># Game id: {roomCode}</span>
+          <span>👥 Player: {playerCount ?? players.length}</span>
+          <span>🪙 Stake: {stake ?? '—'} ETB</span>
+          <span>🏆 Win: {potTotal} ETB</span>
+        </div>
+        <div className="gr-tools">
           <button
-            className="gr-tool"
+            className="gr-panel gr-tool"
             onClick={() => {
               const next = !voiceOn;
               setVoiceOn(next);
@@ -236,11 +313,7 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
           >
             {voiceOn ? '🔊 Sound' : '🔇 Sound'}
           </button>
-        </div>
-        <div className="gr-info-row">
-          <span className="gr-info-item">#Stake: {stake ?? '—'}</span>
-          <span className="gr-info-item">💰 Win: {potTotal}</span>
-          <button className="gr-tool" onClick={refreshAll} disabled={refreshing}>
+          <button className="gr-panel gr-tool" onClick={refreshAll} disabled={refreshing}>
             <span className={refreshing ? 'spin' : ''}>🔄</span> Refresh
           </button>
         </div>
@@ -269,11 +342,17 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
       )}
 
       {/* called numbers */}
-      <div className="gr-called">
+      <div className="gr-panel gr-called">
+        <div className="gr-called-title">called number</div>
         <div className="gr-called-grid">
           {recent.map((n, idx) => (
-            <div key={idx} className={`gr-called-cell ${idx === 0 && n ? 'newest' : ''}`}>
-              {n ? `${letterOf(n)}${n}` : ''}
+            <div key={idx} className="gr-called-cell">
+              {n ? (
+                <>
+                  <small>{letterOf(n)}</small>
+                  <b>{n}</b>
+                </>
+              ) : null}
             </div>
           ))}
         </div>
@@ -283,110 +362,135 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
       <div className="gr-mid">
         <div className="gr-current">
           <div className="gr-current-label">Current Call</div>
-          <div className="gr-ball" key={currentCall ? `${currentCall.letter}${currentCall.number}` : 'none'}>
-            {currentCall ? `${currentCall.letter}-${currentCall.number}` : '—'}
+          <div className="gr-current-body">
+            <div className="gr-ball" key={currentCall ? `${currentCall.letter}${currentCall.number}` : 'none'}>
+              {currentCall ? (
+                <>
+                  <small>{currentCall.letter}</small>
+                  <b>{currentCall.number}</b>
+                </>
+              ) : (
+                <b>—</b>
+              )}
+            </div>
+            <div className="gr-count">{currentCall ? currentCall.letter : '—'} / 75</div>
           </div>
-          <div className="gr-count">{calledNumbers.length}/75</div>
         </div>
         <PatternGuide stake={stake} />
       </div>
 
       {/* card (left) + chat (right) */}
-      <div className="gr-cardlabel">Your Card: #{cardId ?? '—'}</div>
-      <div className="gr-bottom">
-        <div className="gr-cardcol">
-          <BingoCard card={card} marked={marked} calledSet={calledSet} onToggle={toggleMark} />
-          {claimMsg && <div className="gr-notice" style={{ marginTop: 8 }}>{claimMsg}</div>}
-          <button className="gr-bingo" disabled={status !== 'IN_PROGRESS'} onClick={claimBingo}>
-            BINGO!
-          </button>
-        </div>
-
-        <div className="gr-chat">
-          <div className="gr-chat-list">
-            {chatMessages.length === 0 && <div className="gr-chat-empty">ውይይት የለም</div>}
-            {chatMessages.map((m) => (
-              <div key={m.id} className="gr-chat-msg">
-                <b className={m.userId5d === myUserId5d ? 'me' : ''}>@{m.username}:</b> {m.text}
-              </div>
-            ))}
-            <div ref={chatEndRef} />
+      <div className="gr-panel gr-cardbox">
+        <div className="gr-cardlabel">Your Card: #{cardId ?? '—'}</div>
+        <div className="gr-bottom">
+          <div className="gr-cardcol">
+            <BingoCard card={card} marked={marked} calledSet={calledSet} onToggle={toggleMark} />
+            {claimMsg && <div className="gr-notice" style={{ marginTop: 8 }}>{claimMsg}</div>}
           </div>
-          {chatError && <div className="gr-chat-err">{chatError}</div>}
-          {chatOpen && (
-            <div className="gr-chat-input">
+
+          <div className="gr-chat">
+            <div className="gr-chat-list">
+              {chatMessages.map((m) => (
+                <div key={m.id} className="gr-chat-msg">
+                  <b className={m.userId5d === myUserId5d ? 'me' : ''}>@{m.username}:</b> {m.text}
+                </div>
+              ))}
+              <div ref={chatEndRef} />
+            </div>
+            {chatError && <div className="gr-chat-err">{chatError}</div>}
+            {/* always mounted (just collapsed) so the chat button can focus it and open the keyboard */}
+            <div className={`gr-chat-input ${chatOpen ? 'open' : ''}`}>
               <input
+                ref={chatInputRef}
                 maxLength={60}
                 placeholder="መልዕክት…"
                 value={chatText}
+                enterKeyHint="send"
                 onChange={(e) => setChatText(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && sendChat()}
               />
               <button onClick={sendChat} aria-label="Send">➤</button>
             </div>
-          )}
-          <button className="gr-chat-btn" onClick={() => setChatOpen((v) => !v)}>
-            💬 chat
-          </button>
+            <button className="gr-chat-btn" onClick={toggleChat}>
+              <span>💬</span> chat
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* BINGO + auto win */}
+      <div className="gr-panel gr-actions">
+        <button className="gr-bingo" disabled={status !== 'IN_PROGRESS'} onClick={claimBingo}>
+          BINGO!
+        </button>
+        <div className="gr-auto" onClick={toggleAuto} role="switch" aria-checked={autoWin}>
+          <span>Auto win</span>
+          <span className={`gr-switch ${autoWin ? 'on' : ''}`}>
+            <i />
+          </span>
         </div>
       </div>
 
       <style>{`
-        .gr-root { padding: 8px 10px 14px; max-width: 520px; margin: 0 auto; }
-        .gr-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-        .gr-back { background: none; border: none; color: var(--color-text); font-weight: 700; font-size: 14px; padding: 6px 4px; }
-        .gr-title { font-family: var(--font-display); font-weight: 800; font-size: 19px; letter-spacing: .5px; color: var(--color-text); }
-        .gr-crown { color: var(--color-gold); margin-right: 5px; }
-        .gr-credit { color: var(--color-gold-soft); font-weight: 800; font-size: 13px; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
-        .gr-info { margin: 8px 0; padding: 6px 8px; background: var(--color-bg-card); border: 1px solid var(--color-border); border-radius: 12px; }
-        .gr-info-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 3px 0; font-weight: 700; font-size: 13px; }
-        .gr-gameid { color: #38d6e6; }
-        .gr-info-item { white-space: nowrap; }
-        .gr-tool { background: none; border: none; color: var(--color-text); font-weight: 700; font-size: 13px; padding: 0; }
+        .gr-root { padding: 8px 8px 18px; max-width: 520px; margin: 0 auto; background: #0a0e2c; min-height: 100vh; color: #fff; }
+        .gr-panel { background: #131850; border: 2px solid #3d44a8; border-radius: 18px; }
+        .gr-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; }
+        .gr-title { font-weight: 800; font-size: 32px; letter-spacing: .5px; display: flex; align-items: center; gap: 8px; }
+        .gr-crown { font-size: 34px; }
+        .gr-credit { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; white-space: nowrap; }
+        .gr-inforow { display: flex; gap: 8px; margin: 8px 0; align-items: stretch; }
+        .gr-info { flex: 1; min-width: 0; display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px 6px; padding: 14px 12px; font-weight: 700; font-size: 14px; align-content: center; }
+        .gr-info span { white-space: nowrap; }
+        .gr-tools { flex: 0 0 34%; display: flex; flex-direction: column; gap: 8px; }
+        .gr-tool { flex: 1; color: #fff; font-weight: 800; font-size: 17px; padding: 6px; border-radius: 16px; }
         .gr-tool .spin { display: inline-block; animation: grspin .8s linear infinite; }
         @keyframes grspin { to { transform: rotate(360deg); } }
-        .gr-notice { background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 10px; padding: 6px 10px; font-size: 12px; text-align: center; margin-bottom: 8px; }
-        .gr-tapvoice { width: 100%; background: var(--color-bg-elevated); border: 1px solid var(--color-teal); color: var(--color-teal); border-radius: 10px; padding: 7px; font-size: 12px; margin-bottom: 8px; }
-        .gr-called { border: 1px solid var(--color-border); background: var(--color-bg-card); padding: 4px; }
-        .gr-called-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
-        .gr-called-cell { background: #1b2530; border-radius: 6px; text-align: center; font-weight: 800; font-size: 13px; min-height: 28px; line-height: 28px; }
-        .gr-called-cell.newest { background: var(--color-gold); color: #23190a; }
-        .gr-mid { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
-        .gr-current { text-align: center; flex: 0 0 31%; }
-        .gr-current-label { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
-        .gr-ball {
-          width: 80px; height: 80px; margin: 0 auto; border-radius: 50%;
-          display: flex; align-items: center; justify-content: center;
-          font-family: var(--font-display); font-weight: 800; font-size: 25px; color: #fff;
-          text-shadow: 0 2px 4px rgba(0,0,0,.45);
-          border: 3px solid #fff;
-          background: radial-gradient(circle at 32% 28%, #ffd35a 0%, #ff7a2f 38%, #e5195e 72%, #7b1fa2 100%);
-          box-shadow: 0 0 0 3px rgba(255,255,255,.18), 0 0 20px rgba(255, 90, 80, .65), inset 0 -6px 12px rgba(0,0,0,.25), inset 0 6px 10px rgba(255,255,255,.25);
-          animation: gr-pop .45s ease-out;
-        }
+        .gr-notice { background: #1a2070; border: 1px solid #3d44a8; border-radius: 10px; padding: 6px 10px; font-size: 12px; text-align: center; margin-bottom: 8px; }
+        .gr-tapvoice { width: 100%; background: #1a2070; border: 1px solid #22d3ee; color: #22d3ee; border-radius: 10px; padding: 7px; font-size: 12px; margin-bottom: 8px; }
+        .gr-called { padding: 4px 8px 8px; margin-bottom: 8px; }
+        .gr-called-title { text-align: center; font-weight: 800; font-size: 22px; line-height: 1.2; }
+        .gr-called-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+        .gr-called-cell { background: #1a2070; border: 1px solid #3d44a8; border-radius: 9px; text-align: center; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+        .gr-called-cell small { font-size: 12px; font-weight: 700; }
+        .gr-called-cell b { font-size: 19px; font-weight: 800; }
+        .gr-mid { display: flex; gap: 8px; margin-bottom: 8px; align-items: stretch; }
+        .gr-current { flex: 0 0 34%; border: 2px solid #22d3ee; border-radius: 14px; overflow: hidden; background: #062a46; display: flex; flex-direction: column; }
+        .gr-current-label { background: #c8102e; text-align: center; font-weight: 800; font-size: 19px; padding: 6px 2px; }
+        .gr-current-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px; }
+        .gr-ball { width: 100px; height: 100px; max-width: 100%; border-radius: 50%; background: #fff; border: 7px solid #22d3ee; color: #0e1240; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: .95; animation: gr-pop .45s ease-out; }
+        .gr-ball small { font-size: 24px; font-weight: 800; }
+        .gr-ball b { font-size: 40px; font-weight: 800; }
         @keyframes gr-pop { 0% { transform: scale(.7); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
-        .gr-count { margin-top: 4px; font-size: 13px; font-weight: 800; color: var(--color-teal); }
-        .gr-cardlabel { font-weight: 800; font-size: 16px; margin: 6px 0 4px; text-align: center; }
+        .gr-count { font-weight: 800; font-size: 19px; }
+        .gr-cardbox { background: #2a0f5c; border-color: #4a3aa8; padding: 6px 8px 10px; margin-bottom: 8px; }
+        .gr-cardlabel { font-weight: 800; font-size: 25px; text-align: center; margin-bottom: 6px; }
         .gr-bottom { display: flex; gap: 8px; align-items: stretch; }
-        .gr-cardcol { flex: 0 0 64%; min-width: 0; }
-        .gr-cardcol .bingo-cell { font-size: 15px !important; }
-        .gr-bingo {
-          width: 100%; margin-top: 8px; padding: 12px; border: none; border-radius: 12px;
-          font-family: var(--font-display); font-weight: 800; font-size: 24px; color: #fff;
-          background: linear-gradient(180deg, #c99a1c, #8f6a0f); opacity: .6;
-        }
-        .gr-bingo:not(:disabled) { opacity: 1; background: linear-gradient(180deg, var(--color-gold-soft), var(--color-gold)); color: #23190a; box-shadow: 0 0 14px rgba(240,180,41,.5); }
-        .gr-chat { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--color-bg-card); border: 1px solid var(--color-border); border-radius: 12px; overflow: hidden; }
-        .gr-chat-list { flex: 1; min-height: 160px; max-height: 300px; overflow-y: auto; padding: 8px; font-size: 12px; line-height: 1.35; }
-        .gr-chat-empty { color: var(--color-text-muted); text-align: center; margin-top: 12px; }
+        .gr-cardcol { flex: 0 0 66%; min-width: 0; }
+        .gr-cardcol .bingo-card { background: #2a0f5c; border: 2px solid #4a3aa8; border-radius: 16px; }
+        .gr-cardcol .bingo-col-label { color: #ffc21a !important; font-family: Georgia, 'Times New Roman', serif !important; font-size: 34px !important; font-weight: 800 !important; }
+        .gr-cardcol .bingo-cell { background: #131850 !important; border: 2px solid #3d44a8 !important; color: #fff !important; font-size: 24px !important; font-weight: 800 !important; border-radius: 14px !important; opacity: 1 !important; }
+        .gr-cardcol .bingo-cell.callable { border-color: #22d3ee !important; }
+        .gr-cardcol .bingo-cell.marked { background: #ffc21a !important; color: #1a1340 !important; border-color: #ffc21a !important; }
+        .gr-chat { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #131850; border: 2px solid #3d44a8; border-radius: 16px; overflow: hidden; padding: 6px; }
+        .gr-chat-list { flex: 1; min-height: 120px; max-height: 300px; overflow-y: auto; padding: 4px; font-size: 12px; line-height: 1.35; }
         .gr-chat-msg { margin-bottom: 8px; word-break: break-word; }
         .gr-chat-msg b { color: #9fb4c8; }
-        .gr-chat-msg b.me { color: var(--color-gold-soft); }
-        .gr-chat-err { color: #ff8a8a; font-size: 11px; padding: 0 8px 4px; }
-        .gr-chat-input { display: flex; gap: 4px; padding: 6px; border-top: 1px solid var(--color-border); }
-        .gr-chat-input input { flex: 1; min-width: 0; background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 8px; color: var(--color-text); padding: 6px; font-size: 12px; }
-        .gr-chat-input button { background: var(--color-gold); border: none; border-radius: 8px; padding: 0 10px; font-size: 14px; }
-        .gr-chat-btn { border: none; border-top: 1px solid var(--color-border); background: var(--color-bg-elevated); color: var(--color-text); font-weight: 800; font-size: 15px; padding: 10px; }
+        .gr-chat-msg b.me { color: #f7d477; }
+        .gr-chat-err { color: #ff8a8a; font-size: 11px; padding: 0 4px 4px; }
+        .gr-chat-input { display: flex; gap: 4px; max-height: 0; opacity: 0; overflow: hidden; transition: max-height .15s, opacity .15s; }
+        .gr-chat-input.open { max-height: 48px; opacity: 1; padding-bottom: 6px; }
+        .gr-chat-input input { flex: 1; min-width: 0; background: #1a2070; border: 1px solid #3d44a8; border-radius: 8px; color: #fff; padding: 6px; font-size: 16px; }
+        .gr-chat-input button { background: #ffc21a; border: none; border-radius: 8px; padding: 0 10px; font-size: 14px; }
+        .gr-chat-btn { border: none; border-bottom: 4px solid #0b3c9e; background: #1a73f0; color: #fff; font-weight: 800; font-size: 28px; padding: 6px 8px; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .gr-chat-btn span { font-size: 28px; }
+        .gr-actions { display: flex; align-items: center; gap: 12px; padding: 12px; }
+        .gr-bingo { flex: 1; padding: 14px 6px; border: none; border-radius: 22px; font-family: Georgia, 'Times New Roman', serif; font-weight: 800; font-size: 56px; line-height: 1.1; color: #1a1340; background: #ffc21a; opacity: .55; }
+        .gr-bingo:not(:disabled) { opacity: 1; box-shadow: 0 0 16px rgba(255,194,26,.55); }
+        .gr-auto { flex: 0 0 38%; display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 800; font-size: 21px; }
+        .gr-switch { width: 76px; height: 44px; border-radius: 22px; background: #4b5280; position: relative; transition: background .15s; }
+        .gr-switch.on { background: #19c04a; }
+        .gr-switch i { position: absolute; top: 4px; left: 4px; width: 36px; height: 36px; border-radius: 50%; background: #fff; transition: transform .15s; }
+        .gr-switch.on i { transform: translateX(32px); }
       `}</style>
 
       {result && (

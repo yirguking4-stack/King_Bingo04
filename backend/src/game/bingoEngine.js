@@ -116,10 +116,11 @@ function toGrid(card) {
 
 /**
  * Checks whether the given set of marked numbers (plus the always-marked
- * free space) completes a standard win pattern on this card: any full row,
- * column, or either diagonal.
+ * free space) completes a win pattern on this card: any full row, column,
+ * a diagonal or the four corners. With opts.cross (70 / 100 ETB tables) the
+ * short centre cross also wins.
  */
-function checkWin(card, markedNumbers) {
+function checkWin(card, markedNumbers, opts = {}) {
   const grid = toGrid(card);
   const marked = new Set(markedNumbers);
   marked.add(0); // free space always counts as marked
@@ -139,6 +140,8 @@ function checkWin(card, markedNumbers) {
   if ([0, 1, 2, 3, 4].every((i) => isMarked(grid[i][4 - i]))) return { won: true, pattern: 'DIAGONAL_TR_BL' };
   // four corners
   if ([grid[0][0], grid[0][4], grid[4][0], grid[4][4]].every(isMarked)) return { won: true, pattern: 'FOUR_CORNERS' };
+  // short centre cross (only the 70 and 100 ETB tables): the free centre + the 4 cells touching it
+  if (opts.cross && [grid[1][2], grid[2][1], grid[2][3], grid[3][2]].every(isMarked)) return { won: true, pattern: 'SHORT_CROSS' };
 
   return { won: false, pattern: null };
 }
@@ -148,7 +151,7 @@ function checkWin(card, markedNumbers) {
  * (row / column / diagonal / four corners; the free centre needs no call). That is 4 calls for a diagonal,
  * the four corners and the centre row / column, and 5 calls for any other row or column.
  */
-function isMinimalWin(card, calledNumbers) {
+function isMinimalWin(card, calledNumbers, opts = {}) {
   const grid = toGrid(card);
   const called = new Set(calledNumbers);
   const lines = [];
@@ -157,6 +160,7 @@ function isMinimalWin(card, calledNumbers) {
   lines.push([0, 1, 2, 3, 4].map((i) => grid[i][i]));
   lines.push([0, 1, 2, 3, 4].map((i) => grid[i][4 - i]));
   lines.push([grid[0][0], grid[0][4], grid[4][0], grid[4][4]]);
+  if (opts.cross) lines.push([grid[1][2], grid[2][1], grid[2][3], grid[3][2]]);
   return lines.some((line) => {
     const nums = line.filter((n) => n !== 0);
     return nums.length === called.size && nums.every((n) => called.has(n));

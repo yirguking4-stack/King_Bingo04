@@ -308,10 +308,50 @@ class RoomManager {
 
       const call = buildCall(nextNumber);
       this.broadcast(roomCode, 'number_called', { ...call, calledNumbers: updatedCalled });
+      try {
+        await this.runAutoWin(roomCode, roomId, room.stake_tier_id, updatedCalled);
+      } catch (err) {
+        console.error('[autowin]', err.message);
+      }
     }, CALL_INTERVAL_MS);
 
     live.callInterval = interval;
     liveRooms.set(roomCode, live);
+  }
+
+  /** A player turns "Auto win" on / off for this room (kept in memory, the client re-sends it after a reconnect). */
+  setAutoWin(roomCode, userId, enabled) {
+    const live = liveRooms.get(roomCode) || {};
+    if (!live.autoUsers) live.autoUsers = new Set();
+    if (enabled) live.autoUsers.add(String(userId));
+    else live.autoUsers.delete(String(userId));
+    liveRooms.set(roomCode, live);
+  }
+
+  /**
+   * AUTO WIN: after every call, each player who has Auto win on has their card marked from the
+   * numbers really called; the moment their card completes a winning pattern the win is claimed
+   * for them (same server-side validation as a manual BINGO tap).
+   */
+  async runAutoWin(roomCode, roomId, stakeTierId, calledNumbers) {
+    const live = liveRooms.get(roomCode);
+    if (!live || !live.autoUsers || live.autoUsers.size === 0) return;
+    let tierCredits = 0;
+    if (stakeTierId) {
+      const t = await query('SELECT entry_credits FROM stake_tiers WHERE id = $1', [stakeTierId]);
+      if (t.rowCount > 0) tierCredits = Number(t.rows[0].entry_credits);
+    }
+    const cross = tierCredits >= 70;
+    const calledSet = new Set(calledNumbers);
+    const entries = await query('SELECT user_id, card_numbers FROM game_entries WHERE game_room_id = $1', [roomId]);
+    for (const e of entries.rows) {
+      if (!live.autoUsers.has(String(e.user_id))) continue;
+      const card = e.card_numbers;
+      const marked = Object.values(card).flat().filter((n) => n !== 0 && calledSet.has(n));
+      if (!checkWin(card, marked, { cross }).won) continue;
+      const res = await this.claimBingo(roomId, roomCode, e.user_id, marked);
+      if (res.valid) return; // the game is over
+    }
   }
 
   /**
@@ -345,7 +385,8 @@ class RoomManager {
         const tierRes = await client.query('SELECT entry_credits FROM stake_tiers WHERE id = $1', [room.stake_tier_id]);
         if (tierRes.rowCount > 0) tierCredits = Number(tierRes.rows[0].entry_credits);
       }
-      const result = checkWin(card, markedNumbers);
+      const cross = tierCredits >= 70; // short centre cross counts only on the 70 and 100 ETB tables
+      const result = checkWin(card, markedNumbers, { cross });
       if (!result.won) return { valid: false, reason: 'No winning pattern found' };
 
       // winner confirmed — pay virtual prize, close the room
@@ -357,7 +398,7 @@ class RoomManager {
 
       // VIP bonus: on the 50 / 70 / 100 ETB tables, a win where only the winning line's own numbers were called (4 or 5 calls) pays an extra 50% (paid by the house)
       let vipBonus = 0;
-      if (tierCredits >= 50 && isMinimalWin(card, room.called_numbers || [])) {
+      if (tierCredits >= 50 && isMinimalWin(card, room.called_numbers || [], { cross })) {
         vipBonus = Math.round(Number(room.pot_total) * 0.5 * 100) / 100;
       }
 
