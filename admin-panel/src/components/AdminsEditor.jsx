@@ -3,17 +3,17 @@ import { api } from '../services/api';
 
 const inputStyle = { flex: 1, minWidth: 140, padding: 8, border: '1px solid var(--admin-border)', borderRadius: 8 };
 
-// the six switches, in the order the owner sees them
+// the switches, in the order the owner sees them. A switch may drive several permissions (keys).
 export const PERMISSION_LIST = [
-  { key: 'adjust', icon: '👤', label: 'Adjust', hint: 'Add / subtract a player’s balance' },
-  { key: 'suspend', icon: '⛔', label: 'Suspend', hint: 'Block / unblock players' },
-  { key: 'approve', icon: '✅', label: 'Approve / Reject', hint: 'Handle deposit and withdrawal requests' },
-  { key: 'games', icon: '🎮', label: 'See Games Status', hint: 'View King Bingo, King Ludo and King Dama status and history' },
-  { key: 'audit', icon: '📄', label: 'Audit Logs', hint: 'Read all logs' },
-  { key: 'settings', icon: '⚙️', label: 'Settings', hint: 'All Settings: Telebirr / CBE, agents, menu picture, Dama configuration' },
+  { id: 'dashboard', keys: ['dashboard'], icon: '🟦', label: 'Dashboard', hint: 'Open the Dashboard page' },
+  { id: 'players', keys: ['adjust', 'suspend'], icon: '👥', label: 'Players', hint: 'See players, add / subtract balance, block / unblock' },
+  { id: 'transactions', keys: ['approve'], icon: '🔄', label: 'Transactions', hint: 'Handle deposit and withdrawal requests (Telegram alerts too)' },
+  { id: 'games', keys: ['games'], icon: '🎮', label: 'King Bingo · King Ludo · King Dama', hint: 'View the status and history of all three games' },
+  { id: 'audit', keys: ['audit'], icon: '📄', label: 'Audit Logs', hint: 'Read all logs' },
+  { id: 'settings', keys: ['settings'], icon: '⚙️', label: 'Settings', hint: 'Telebirr / CBE, menu picture, Dama configuration' },
 ];
 
-const NONE = { adjust: false, suspend: false, approve: false, games: false, audit: false, settings: false };
+const NONE = { dashboard: false, adjust: false, suspend: false, approve: false, games: false, audit: false, settings: false };
 
 function Switch({ checked, onChange, disabled }) {
   return (
@@ -27,13 +27,13 @@ export function PermissionList({ value, onChange, disabled }) {
   return (
     <div className="perm-list">
       {PERMISSION_LIST.map((p) => (
-        <div key={p.key} className="perm-row">
+        <div key={p.id} className="perm-row">
           <span className="perm-icon">{p.icon}</span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ fontWeight: 600 }}>{p.label}</span>
             <span style={{ display: 'block', fontSize: 12, color: 'var(--admin-muted)' }}>{p.hint}</span>
           </span>
-          <Switch checked={value[p.key] === true} disabled={disabled} onChange={(v) => onChange({ ...value, [p.key]: v })} />
+          <Switch checked={p.keys.some((k) => value[k] === true)} disabled={disabled} onChange={(v) => onChange({ ...value, ...Object.fromEntries(p.keys.map((k) => [k, v])) })} />
         </div>
       ))}
     </div>
@@ -112,6 +112,8 @@ export default function AdminsEditor() {
   const [admins, setAdmins] = useState([]);
   const [playerId, setPlayerId] = useState('');
   const [username, setUsername] = useState('');
+  const [phone, setPhone] = useState('');
+  const [telegramId, setTelegramId] = useState('');
   const [perms, setPerms] = useState(NONE);
   const [codeInfo, setCodeInfo] = useState(null);
   const [error, setError] = useState(null);
@@ -123,9 +125,11 @@ export default function AdminsEditor() {
 
   async function add() {
     try {
-      const r = await api.addAdmin(playerId.trim(), username.trim(), perms);
+      const r = await api.addAdmin({ playerId: playerId.trim(), username: username.trim(), phone: phone.trim(), telegramId: telegramId.trim() }, perms);
       setPlayerId('');
       setUsername('');
+      setPhone('');
+      setTelegramId('');
       setPerms(NONE);
       setError(null);
       setCodeInfo({ ...r.admin, code: r.code });
@@ -151,13 +155,17 @@ export default function AdminsEditor() {
       ))}
 
       <div style={{ borderTop: '1px solid var(--admin-border)', paddingTop: 12, marginTop: 4 }}>
-        <div className="stat-label" style={{ marginBottom: 8 }}>Add an admin — Player ID + @username (must belong to the same player)</div>
+        <div className="stat-label" style={{ marginBottom: 8 }}>Add a helper admin — fill in ANY ONE of these (if you fill several they must all belong to the same player)</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
           <input style={inputStyle} placeholder="Player ID (e.g. 00005)" inputMode="numeric" maxLength={5} value={playerId} onChange={(e) => setPlayerId(e.target.value.replace(/[^0-9]/g, ''))} />
           <input style={inputStyle} placeholder="@username" value={username} onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))} />
         </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+          <input style={inputStyle} placeholder="Telegram ID" inputMode="numeric" value={telegramId} onChange={(e) => setTelegramId(e.target.value.replace(/[^0-9]/g, ''))} />
+          <input style={inputStyle} placeholder="Phone (09XXXXXXXX)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^0-9+]/g, ''))} />
+        </div>
         <PermissionList value={perms} onChange={setPerms} />
-        <button className="btn btn-approve" style={{ marginTop: 10 }} disabled={playerId.length !== 5 || !username.trim()} onClick={add}>Make admin</button>
+        <button className="btn btn-approve" style={{ marginTop: 10 }} disabled={!playerId && !username.trim() && !telegramId && !phone} onClick={add}>Make helper admin</button>
       </div>
       {error && <div style={{ color: 'crimson', fontSize: 13, marginTop: 10 }}>{error}</div>}
     </div>

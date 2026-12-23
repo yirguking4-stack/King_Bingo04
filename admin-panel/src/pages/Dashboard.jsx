@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api';
 
+const fmt = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
 function Card({ value, label }) {
   return (
     <div className="stat-card">
@@ -37,6 +39,44 @@ export default function Dashboard() {
           <Card value={stats.totalVirtualCreditsInCirculation.toLocaleString()} label="ETB in Circulation" />
         )}
       </div>
+
+      {/* Daily commission: the server sends this to the OWNER only */}
+      {stats.commission && (
+        <>
+          <h2 className="page-title" style={{ fontSize: 22, marginTop: 28 }}>Commission today (Ethiopian time)</h2>
+          <div className="stat-grid">
+            <Card value={`${fmt(stats.commission.today.total)} ETB`} label="Total today" />
+            <Card value={`${fmt(stats.commission.today.bingo)} ETB`} label="King Bingo" />
+            <Card value={`${fmt(stats.commission.today.ludo)} ETB`} label="King Ludo" />
+            <Card value={`${fmt(stats.commission.today.dama)} ETB`} label="King Dama" />
+          </div>
+          <h2 className="page-title" style={{ fontSize: 22, marginTop: 28 }}>Last 14 days</h2>
+          <div style={{ overflowX: 'auto' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>King Bingo</th>
+                  <th>King Ludo</th>
+                  <th>King Dama</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.commission.days.map((d) => (
+                  <tr key={d.date}>
+                    <td>{d.date}</td>
+                    <td>{fmt(d.bingo)}</td>
+                    <td>{fmt(d.ludo)}</td>
+                    <td>{fmt(d.dama)}</td>
+                    <td><b>{fmt(d.total)}</b></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
   );
 }

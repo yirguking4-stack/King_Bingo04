@@ -30,7 +30,7 @@ export default function Login({ onLoggedIn }) {
   return (
     <div className="login-shell">
       <div className="login-card">
-        <h1>♛ KING BINGO Admin</h1>
+        <h1>♛ KING BINGO {asAgent ? 'Agent' : 'Admin'}</h1>
         <p style={{ color: 'var(--admin-muted)', fontSize: 14, marginBottom: 20 }}>
           {asAgent ? 'Player ID እና የ Agent Code ያስገቡ።' : 'Player ID እና Admin Code ያስገቡ።'}
         </p>

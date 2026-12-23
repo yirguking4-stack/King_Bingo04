@@ -89,8 +89,8 @@ router.get('/admin-alerts', async (req, res) => {
   const page = Math.max(0, parseInt(req.query.page, 10) || 0);
   const admin = await userModel.findByTelegramId(telegramId);
   // an admin needs the Approve / Reject switch (owners always have it)
-  let allowed = Boolean(admin) && admin.status === 'ACTIVE' && admin.is_admin === true && (await require('../utils/adminPerms').adminCan(admin, 'approve'));
-  if (!allowed && admin && admin.status === 'ACTIVE') allowed = Boolean(await require('../utils/agents').activeAgentOf(admin.id));
+  // an admin with the Approve switch, or an ACTIVE agent with the Approve switch (removed / switched off = no access)
+  const allowed = Boolean(await require('./agentRoutes').staffOf(admin));
   if (!allowed) {
     return res.status(403).json({ error: 'Not an admin' });
   }

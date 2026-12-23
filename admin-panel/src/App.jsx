@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, isAuthenticated, clearToken, getRole } from './services/api';
+import { api, isAuthenticated, clearToken } from './services/api';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Users from './pages/Users';
@@ -14,7 +14,7 @@ import Admins from './pages/Admins';
 // `show(access)` decides who sees the page. access = { owner, permissions: { adjust, suspend, approve, games, audit, settings } }
 // Admins AND Agents are treated the same way: only the switches the owner turned ON open a page.
 const NAV = [
-  { key: 'dashboard', label: 'Dashboard', show: () => true },
+  { key: 'dashboard', label: 'Dashboard', show: (a) => a.permissions.dashboard },
   { key: 'users', label: 'Players', show: (a) => a.permissions.adjust || a.permissions.suspend },
   { key: 'transactions', label: 'Transactions', show: (a) => a.permissions.approve },
   { key: 'rooms', label: 'King Bingo', show: (a) => a.permissions.games },
@@ -22,12 +22,11 @@ const NAV = [
   { key: 'dama', label: 'King Dama', show: (a) => a.permissions.games },
   { key: 'audit', label: 'Audit Logs', show: (a) => a.permissions.audit },
   { key: 'settings', label: 'Settings', show: (a) => a.permissions.settings },
-  { key: 'admins', label: 'Admins', show: (a) => a.owner },
+  { key: 'admins', label: 'Agent', show: (a) => a.owner },
 ];
 
 export default function App() {
   const [authed, setAuthed] = useState(isAuthenticated());
-  const isAgent = getRole() === 'agent';
   const [page, setPage] = useState(null);
   const [access, setAccess] = useState(null);
   const [accessError, setAccessError] = useState(null);
@@ -72,12 +71,17 @@ export default function App() {
   const nav = access ? NAV.filter((n) => n.show(access)) : [];
   const current = nav.some((n) => n.key === page) ? page : nav[0] && nav[0].key;
   const perms = (access && access.permissions) || {};
+  // the title follows what the SERVER says this person is: the owner = Admin, everybody else = Agent
+  const roleLabel = access && access.owner ? 'Admin' : 'Agent';
+  useEffect(() => {
+    if (access) document.title = `KING BINGO — ${roleLabel}`;
+  }, [access, roleLabel]);
 
   return (
     <div className="admin-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <span className="crown">♛</span> KING BINGO {isAgent ? 'Agent' : 'Admin'}
+          <span className="crown">♛</span> KING BINGO {access ? roleLabel : ''}
         </div>
         {nav.map((item) => (
           <button key={item.key} className={current === item.key ? 'active' : ''} onClick={() => setPage(item.key)}>

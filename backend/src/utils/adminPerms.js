@@ -8,7 +8,8 @@ const { ensureAgentTables } = require('./agentTables');
  *    before this feature, so nothing changes for them).
  *  - An admin WITH a row is a LIMITED admin: he can only do what the owner switched ON.
  *
- * The six switches (same names as the owner sees in the panel):
+ * The switches (same names as the owner sees in the panel):
+ *   dashboard- open the Dashboard page
  *   adjust   - add / subtract a player's balance
  *   suspend  - suspend / ban / reactivate players
  *   approve  - see and approve / reject deposit and withdrawal requests
@@ -16,7 +17,7 @@ const { ensureAgentTables } = require('./agentTables');
  *   audit    - read all audit logs
  *   settings - every Settings page action (Telebirr / CBE, agents, menu picture, Dama configuration)
  */
-const PERMISSIONS = ['adjust', 'suspend', 'approve', 'games', 'audit', 'settings'];
+const PERMISSIONS = ['dashboard', 'adjust', 'suspend', 'approve', 'games', 'audit', 'settings'];
 
 let ready = null;
 function ensureAdminTables() {
@@ -37,6 +38,8 @@ function ensureAdminTables() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`);
+      // the Dashboard switch came later: admins saved before it keep seeing the Dashboard as before
+      await query('ALTER TABLE admin_permissions ADD COLUMN IF NOT EXISTS dashboard BOOLEAN NOT NULL DEFAULT TRUE');
     })().catch((err) => {
       ready = null;
       throw err;

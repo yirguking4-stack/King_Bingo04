@@ -17,14 +17,59 @@ router.get('/me', async (req, res) => {
 });
 
 // ---- Dashboard ----
-// Everybody who may enter sees the player count; every other card only appears when the switch behind it is ON.
-router.get('/dashboard', async (req, res) => {
+// Needs the Dashboard switch. Inside it every card only appears when the switch behind it is ON.
+// The daily COMMISSION (King Bingo / King Ludo / King Dama) is for the OWNER only - never sent to an agent or a limited admin.
+const DAY_TZ = 'Africa/Addis_Ababa';
+
+async function commissionByDay(days) {
+  const sources = [
+    ['bingo', 'game_rooms'],
+    ['ludo', 'ludo_rooms'],
+    ['dama', 'dama_rooms'],
+  ];
+  const map = new Map();
+  for (const [game, table] of sources) {
+    try {
+      const r = await query(
+        `SELECT to_char((ended_at AT TIME ZONE '${DAY_TZ}')::date, 'YYYY-MM-DD') AS day, COALESCE(SUM(commission_taken), 0) AS c
+           FROM ${table}
+          WHERE status = 'FINISHED' AND ended_at IS NOT NULL
+            AND (ended_at AT TIME ZONE '${DAY_TZ}')::date > ((now() AT TIME ZONE '${DAY_TZ}')::date - $1::int)
+          GROUP BY 1`,
+        [days]
+      );
+      for (const row of r.rows) {
+        const d = map.get(row.day) || { date: row.day, bingo: 0, ludo: 0, dama: 0 };
+        d[game] = Number(row.c);
+        map.set(row.day, d);
+      }
+    } catch (err) {
+      console.error(`[dashboard] commission ${table}:`, err.message); // table missing = that game has no commission yet
+    }
+  }
+  const today = (await query(`SELECT to_char((now() AT TIME ZONE '${DAY_TZ}')::date, 'YYYY-MM-DD') AS d`)).rows[0].d;
+  const out = [];
+  for (let i = 0; i < days; i += 1) {
+    const t = new Date(`${today}T00:00:00Z`);
+    t.setUTCDate(t.getUTCDate() - i);
+    const key = t.toISOString().slice(0, 10);
+    const d = map.get(key) || { date: key, bingo: 0, ludo: 0, dama: 0 };
+    out.push({ ...d, total: d.bingo + d.ludo + d.dama });
+  }
+  return out; // newest first, today = out[0]
+}
+
+router.get('/dashboard', requirePerm('dashboard'), async (req, res) => {
   const a = await adminAccess(req.user);
   const can = (p) => a.owner || a.perms[p] === true;
   const out = { totalUsers: Number((await query('SELECT COUNT(*) FROM users')).rows[0].count) };
   if (can('approve')) out.pendingTransactions = Number((await query(`SELECT COUNT(*) FROM transactions WHERE status = 'PENDING'`)).rows[0].count);
   if (can('games')) out.roomsToday = Number((await query('SELECT COUNT(*) FROM game_rooms WHERE created_at >= CURRENT_DATE')).rows[0].count);
-  if (a.owner) out.totalVirtualCreditsInCirculation = Number((await query('SELECT COALESCE(SUM(balance),0) AS total FROM wallets')).rows[0].total);
+  if (a.owner) {
+    out.totalVirtualCreditsInCirculation = Number((await query('SELECT COALESCE(SUM(balance),0) AS total FROM wallets')).rows[0].total);
+    const days = await commissionByDay(14);
+    out.commission = { today: days[0], days };
+  }
   res.json(out);
 });
 

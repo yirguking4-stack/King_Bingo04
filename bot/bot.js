@@ -378,7 +378,7 @@ async function renderAlertsPage(telegramId, page) {
     return { text: '📋 የሂሳብ እንቅስቃሴዎች\n\nምንም የተቀመጠ ጥያቄ የለም። የቅርብ ጊዜዎቹ 3 ጥያቄዎች ከላይ በቻቱ ውስጥ ይገኛሉ።' };
   }
   const pages = Math.ceil(data.total / data.perPage);
-  const body = data.items.map((i) => i.body.replace(/\n\nበ Admin Panel.*$/s, '')).join('\n\n━━━━━━━━━━\n\n');
+  const body = data.items.map((i) => i.body.replace(/\n\nበ (Admin|Agent) Panel.*$/s, '')).join('\n\n━━━━━━━━━━\n\n');
   const nav = [];
   if (page > 0) nav.push({ text: '⬅️ አዲስ', callback_data: `acctp:${page - 1}` });
   if (page < pages - 1) nav.push({ text: 'ቀድሞ ➡️', callback_data: `acctp:${page + 1}` });

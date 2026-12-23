@@ -9,6 +9,12 @@ const { ensureAgentTables } = require('../utils/agentTables');
 const { generateCode, hashCode } = require('../utils/agents');
 const { normalizeEthioPhone } = require('../utils/validators');
 const { notifyReviewResult } = require('../utils/balanceNotify');
+const { revokeAlertsFor } = require('../utils/notifier');
+
+const tgIdOfAgent = async (agentId) => {
+  const r = await query('SELECT u.telegram_id FROM agents a JOIN users u ON u.id = a.user_id WHERE a.id = $1', [agentId]);
+  return r.rowCount ? r.rows[0].telegram_id : null;
+};
 
 // ============================================================================
 // 1) Agent management - ADMIN ONLY:  /api/admin/agents
@@ -99,7 +105,9 @@ admin.put('/:id', async (req, res) => {
   if (!r.rowCount) return res.status(404).json({ error: 'Agent not found' });
   await audit(req.user.id, 'AGENT_UPDATED', id, { active: b.active !== false });
   const row = (await query(`${SELECT_AGENT} WHERE a.id = $1`, [id])).rows[0];
-  res.json(publicAgent(row));
+  const pub = publicAgent(row);
+  if (!pub.active || !pub.permissions.approve) await revokeAlertsFor(await tgIdOfAgent(id)); // switched off: his alert buttons vanish
+  res.json(pub);
 });
 
 admin.post('/:id/reset-code', async (req, res) => {
@@ -124,6 +132,7 @@ admin.post('/revoke', async (req, res) => {
   const r = await query('DELETE FROM agents WHERE user_id = $1 RETURNING id', [user.id]);
   if (!r.rowCount) return res.status(404).json({ error: 'ይህ ተጫዋች Agent አይደለም።' });
   await audit(req.user.id, 'AGENT_REMOVED', r.rows[0].id, { playerId });
+  await revokeAlertsFor(user.telegram_id);
   res.json({ ok: true });
 });
 
@@ -131,8 +140,10 @@ admin.delete('/:id', async (req, res) => {
   await ensureAgentTables();
   const id = parseInt(req.params.id, 10);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id' });
+  const tgId = await tgIdOfAgent(id);
   const r = await query('DELETE FROM agents WHERE id = $1 RETURNING id', [id]);
   if (!r.rowCount) return res.status(404).json({ error: 'Agent not found' });
+  await revokeAlertsFor(tgId);
   await audit(req.user.id, 'AGENT_REMOVED', id);
   res.json({ ok: true });
 });

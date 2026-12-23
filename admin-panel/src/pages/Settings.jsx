@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import MenuBannerEditor from '../components/MenuBannerEditor';
+import AdminsEditor from '../components/AdminsEditor';
 
 const inputStyle = { flex: 1, minWidth: 0, padding: 8, border: '1px solid var(--admin-border)', borderRadius: 8 };
 
@@ -70,6 +71,10 @@ function CbeRow({ account, onSaved, onError }) {
 }
 
 export default function Settings() {
+  const [isOwner, setIsOwner] = useState(false);
+  useEffect(() => {
+    api.me().then((a) => setIsOwner(a.owner === true)).catch(() => setIsOwner(false));
+  }, []);
   const [settings, setSettings] = useState([]);
   const [edits, setEdits] = useState({});
 
@@ -193,6 +198,14 @@ export default function Settings() {
         </div>
         {cbeError && <div style={{ color: 'crimson', fontSize: 13, marginTop: 10 }}>{cbeError}</div>}
       </div>
+
+      {/* OWNER ONLY: the server refuses everybody else, and the section is not even drawn for them */}
+      {isOwner && (
+        <div style={{ marginTop: 24 }}>
+          <h2 className="page-title" style={{ fontSize: 22 }}>Helper admins</h2>
+          <AdminsEditor />
+        </div>
+      )}
     </div>
   );
 }
