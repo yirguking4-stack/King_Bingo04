@@ -27,7 +27,7 @@ export default function BingoCard({ card, marked, calledSet, onToggle }) {
               return (
                 <button
                   key={col + row}
-                  className={`bingo-cell ${isMarked ? 'marked' : ''} ${wasCalled && !isMarked ? 'callable' : ''}`}
+                  className={`bingo-cell ${isFree ? 'free' : isMarked ? 'marked' : ''} ${wasCalled && !isMarked ? 'callable' : ''}`}
                   disabled={isFree || !wasCalled}
                   onClick={() => onToggle(num)}
                 >
