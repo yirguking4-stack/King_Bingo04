@@ -11,7 +11,7 @@ git status
 2. Commit፦
 ```
 git add .
-git commit -m "New game room design, 4/5 winning patterns, auto win, chat keyboard"
+git commit -m "Game room fixed one-screen design"
 ```
 3. Push (መጀመሪያ GitHub ላይ ያለውን አምጣ)፦
 ```

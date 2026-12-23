@@ -132,7 +132,7 @@ export default function CardSelect({ tier, wallet, onBack, onJoined }) {
   }, [joining, isTaken, selected, inProgress]);
 
   return (
-    <div className="app-content">
+    <div className="app-content cs-root">
       <button className="btn-secondary" style={{ width: 'auto', marginBottom: 14, padding: '8px 14px' }} onClick={onBack}>
         ← Tables
       </button>
@@ -252,8 +252,8 @@ export default function CardSelect({ tier, wallet, onBack, onJoined }) {
         .cs-running { text-align: center; font-weight: 800; margin-bottom: 12px; }
         .cs-preview {
           flex: 1; min-width: 0;
-          background: #131850;
-          border: 1px solid #3d44a8;
+          background: #1b1b63;
+          border: 1px solid #2f2f86;
           border-radius: 18px;
           padding: 8px 8px 10px;
           touch-action: pan-y;
@@ -264,37 +264,41 @@ export default function CardSelect({ tier, wallet, onBack, onJoined }) {
           display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
         }
         .cs-number { font-family: var(--font-display); font-weight: 700; font-size: 18px; text-align: center; }
-        .cs-number span { color: #ffc21a; font-size: 30px; }
+        .cs-number span { color: #fec907; font-size: 30px; }
         .cs-number em {
           font-style: normal; font-size: 11px; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
           color: var(--color-coral); border: 1px solid var(--color-coral);
         }
         .cs-arrow {
           width: 30px; height: 30px; border-radius: 10px; font-size: 20px; line-height: 1;
-          background: #1a2070; border: 1px solid #3d44a8; color: var(--color-text);
+          background: #12114b; border: 1px solid #2f2f86; color: var(--color-text);
         }
         .cs-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; animation: cs-fade 0.18s ease; }
-        .cs-col-label { text-align: center; font-family: var(--font-display); font-weight: 700; color: #ffc21a; font-size: 24px; }
+        .cs-col-label { text-align: center; font-family: var(--font-display); font-weight: 700; color: #fec907; font-size: 24px; }
         .cs-cell {
           aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 6px;
-          background: #1a2070; border: 1px solid #3d44a8; font-weight: 700; font-size: 17px;
+          background: #12114b; border: 1px solid #2f2f86; font-weight: 700; font-size: 17px;
         }
-        .cs-cell.free { background: #ffc21a; color: #1a1340; border-color: #ffc21a; }
+        .cs-cell.free { background: #fec907; color: #1a1340; border-color: #fec907; }
         .cs-slider { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--color-text-muted); font-size: 12px; }
         .cs-slider input { flex: 1; accent-color: var(--color-gold); height: 28px; }
         .cs-all {
           flex: 0 0 44%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
           height: 330px; overflow-y: auto; padding: 4px; align-content: start;
-          background: #131850; border: 1px solid #3d44a8; border-radius: 14px;
+          background: #12114b; border: 1px solid #2f2f86; border-radius: 14px;
         }
         .cs-chip {
           padding: 9px 0; border-radius: 8px; font-size: 12px; font-weight: 700;
-          background: #1a2070; border: 1px solid #3d44a8; color: var(--color-text);
+          background: #12114b; border: 1px solid #2f2f86; color: var(--color-text);
         }
         .cs-chip.taken { background: #ffffff; color: #0b1118; border-color: #ffffff; }
-        .cs-chip.sel { border: 2px solid #ffc21a; color: #ffc21a; background: #131850; }
+        .cs-chip.sel { border: 2px solid #fec907; color: #fec907; background: #12114b; }
         .cs-chip.taken.sel { color: #0b1118; background: #ffffff; box-shadow: 0 0 0 2px var(--color-gold); }
         @keyframes cs-fade { from { opacity: 0.3; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+              .cs-root { background: #060820; min-height: 100vh; }
+        .cs-root .btn-secondary { background: #1a1a5f; border-color: #2f2f86; color: #fff; }
+        .cs-root .btn-primary { background: linear-gradient(180deg, #fdd640, #f5b800); color: #1a1340; }
+        .cs-cell { background: #12114b; }
       `}</style>
     </div>
   );

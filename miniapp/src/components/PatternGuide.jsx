@@ -24,31 +24,28 @@ function Mini({ cells, free }) {
   );
 }
 
-/** "Winning Patterns": 4 shapes (10 / 20 / 30 / 50 ETB) or 5 shapes with the short centre cross (70 / 100 ETB). */
+/** "Winning Patterns": ALL shapes in ONE small row. 4 shapes (10 / 20 / 30 / 50 ETB) or 5 with the short centre cross (70 / 100 ETB). */
 export default function PatternGuide({ stake }) {
   const five = Number(stake) >= 70;
   const list = five ? [...PATTERNS, CROSS] : PATTERNS;
   return (
     <div className="pg-wrap">
       <div className="pg-title">Winning Patterns</div>
-      <div className={`pg-grid ${five ? 'five' : 'four'}`}>
+      <div className="pg-row">
         {list.map((p) => (
           <Mini key={p.id} cells={p.cells} free={five} />
         ))}
       </div>
       <style>{`
-        .pg-wrap { flex: 1; min-width: 0; border-radius: 14px; overflow: hidden; border: 2px solid #3d44a8; background: #131850; display: flex; flex-direction: column; }
-        .pg-title { background: #0e8f2f; color: #fff; font-weight: 800; font-size: 19px; text-align: center; padding: 6px 4px; }
-        .pg-grid { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px; padding: 8px; }
-        .pg-grid.four .pg-mini { width: calc(50% - 8px); max-width: 84px; }
-        .pg-grid.five .pg-mini { width: calc(33.3% - 8px); max-width: 76px; }
-        .pg-mini {
-          display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
-          background: #131850; padding: 3px; border: 2px solid #ffffff; border-radius: 8px;
-        }
-        .pg-cell { aspect-ratio: 1; background: #2a2f78; border-radius: 2px; position: relative; display: flex; align-items: center; justify-content: center; }
+
+        .pg-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: calc(var(--u) * 30); overflow: hidden; border: calc(var(--u) * 4) solid #4a52a8; background: #11174a; }
+        .pg-title { background: #0c8f2e; color: #fff; font-weight: 800; font-size: calc(var(--u) * 46); text-align: center; line-height: calc(var(--u) * 70); height: calc(var(--u) * 70); flex: none; }
+        .pg-row { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 12); padding: 0 calc(var(--u) * 14); }
+        .pg-mini { flex: 1; min-width: 0; max-width: calc(var(--u) * 150); aspect-ratio: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: calc(var(--u) * 4); background: #11174a; padding: calc(var(--u) * 6); border: calc(var(--u) * 5) solid #ffffff; border-radius: calc(var(--u) * 16); }
+        .pg-cell { background: #2a3270; border-radius: calc(var(--u) * 3); display: flex; align-items: center; justify-content: center; overflow: hidden; }
         .pg-cell.lit { background: #ffffff; }
-        .pg-free { font-size: 6px; font-weight: 800; color: #131850; line-height: 1; }
+        .pg-free { font-size: calc(var(--u) * 16); font-weight: 800; color: #11174a; line-height: 1; }
+
       `}</style>
     </div>
   );

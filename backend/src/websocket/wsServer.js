@@ -145,7 +145,23 @@ function createWsServer(httpServer) {
           }
 
           case 'chat_message': {
-            if (!currentRoomCode) break;
+            if (!currentRoomCode) {
+              // this socket has not (yet) joined the room: let a seated player of that room in, so the message still reaches everybody
+              const rc = String((msg.payload && msg.payload.roomCode) || '');
+              const seated = rc
+                ? await query(
+                    `SELECT 1 FROM game_rooms gr JOIN game_entries ge ON ge.game_room_id = gr.id WHERE gr.room_code = $1 AND ge.user_id = $2`,
+                    [rc, user.sub]
+                  )
+                : { rowCount: 0 };
+              if (seated.rowCount === 0) break;
+              currentRoomCode = rc;
+              addSocketToRoom(rc, socketEntry);
+              if (!socketEntry.username) {
+                const u = await query('SELECT username FROM users WHERE id = $1', [user.sub]);
+                socketEntry.username = u.rows[0]?.username || `player${user.user_id_5d}`;
+              }
+            }
             const text = cleanChatText(msg.payload && msg.payload.text);
             if (!text) break;
             const now = Date.now();
