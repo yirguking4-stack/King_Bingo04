@@ -137,7 +137,13 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
   const chatListRef = useRef(null);
   const chatInputRef = useRef(null);
   const autoClaimedRef = useRef(false);
-  const [autoWin, setAutoWin] = useState(false); // always OFF at the start of a game; only the player turns it on
+  const [autoWin, setAutoWin] = useState(() => {
+    try {
+      return localStorage.getItem(AUTO_KEY) !== '0'; // ON by default
+    } catch {
+      return true;
+    }
+  });
 
   // shows a "tap to enable voice" button if the phone has not allowed sound yet
   useEffect(() => {
@@ -172,6 +178,11 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
   function toggleAuto() {
     const next = !autoWin;
     setAutoWin(next);
+    try {
+      localStorage.setItem(AUTO_KEY, next ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
     hapticImpact('light');
   }
 
@@ -343,22 +354,29 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
     );
   }
 
-  const recent = calledNumbers.slice().reverse().slice(0, 20);
-  while (recent.length < 20) recent.push(null);
+  const recent = calledNumbers.slice().reverse().slice(0, 10);
+  while (recent.length < 10) recent.push(null);
 
   return (
     <div className="gr-root">
       <div className="gr-stage">
-        {/* top bar: back arrow (left), sound + refresh (right) */}
-        <div className="gr-topbar">
-          <button
-            className="gr-panel gr-backbtn"
-            onClick={onExit}
-            aria-label="Back"
-            style={status === 'WAITING' || status === 'COUNTDOWN' ? { visibility: 'hidden' } : undefined}
-          >
-            ←
-          </button>
+        {/* top bar */}
+        <div className="gr-panel gr-top">
+          <div className="gr-title"><span className="gr-crown">♛</span>KING BINGO</div>
+          <div className="gr-credit">
+            <GameIcon name="wallet" size={46} />
+            <span>{Number(balance ?? 0).toFixed(2)} ETB</span>
+          </div>
+        </div>
+
+        {/* info + tools */}
+        <div className="gr-inforow">
+          <div className="gr-panel gr-info">
+            <span># Game id: {roomCode}</span>
+            <span>👥 Player: {playerCount ?? players.length}</span>
+            <span>🪙 Stake: {stake ?? '—'} ETB</span>
+            <span>🏆 Win: {potTotal} ETB</span>
+          </div>
           <div className="gr-tools">
             <button
               className="gr-panel gr-tool"
@@ -377,16 +395,6 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
             <button className="gr-panel gr-tool" onClick={refreshAll} disabled={refreshing}>
               <span className={refreshing ? 'spin' : ''}>🔄</span> Refresh
             </button>
-          </div>
-        </div>
-
-        {/* info */}
-        <div className="gr-inforow">
-          <div className="gr-panel gr-info">
-            <span># Game id: {roomCode}</span>
-            <span>👥 Player: {playerCount ?? players.length}</span>
-            <span>🪙 Stake: {stake ?? '—'} ETB</span>
-            <span>🏆 Win: {potTotal} ETB</span>
           </div>
         </div>
 
@@ -508,22 +516,21 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
         .gr-root { --gh: var(--tg-viewport-stable-height, 100svh); --u: min(calc(100vw / 1260), calc(var(--gh) / 2139)); position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #070a2c; color: #fff; display: flex; justify-content: center; touch-action: manipulation; overscroll-behavior: none; }
         .gr-stage { width: calc(var(--u) * 1260); max-width: 100vw; height: 100%; padding: calc(var(--u) * 14); display: flex; flex-direction: column; justify-content: space-between; gap: calc(var(--u) * 14); }
         .gr-panel { background: #11174a; border: calc(var(--u) * 4) solid #4a52a8; border-radius: calc(var(--u) * 34); }
-        .gr-topbar { flex: none; height: calc(var(--u) * 104); display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 20); }
-        .gr-backbtn { flex: none; width: calc(var(--u) * 200); height: 100%; color: #fff; font-weight: 800; font-size: calc(var(--u) * 80); line-height: 1; border-radius: calc(var(--u) * 30); padding: 0; }
+        .gr-top { flex: none; height: calc(var(--u) * 138); display: flex; align-items: center; justify-content: space-between; padding: 0 calc(var(--u) * 36); }
         .gr-title { font-weight: 800; font-size: calc(var(--u) * 78); display: flex; align-items: center; gap: calc(var(--u) * 14); white-space: nowrap; }
         .gr-crown { font-size: calc(var(--u) * 78); }
         .gr-credit { display: flex; align-items: center; gap: calc(var(--u) * 14); font-weight: 800; font-size: calc(var(--u) * 46); white-space: nowrap; }
         .gr-credit img { width: calc(var(--u) * 60) !important; height: calc(var(--u) * 60) !important; }
-        .gr-inforow { flex: none; height: calc(var(--u) * 150); display: flex; gap: calc(var(--u) * 20); }
-        .gr-info { flex: 1; min-width: 0; display: grid; grid-template-columns: 1.15fr 1fr; align-content: center; gap: calc(var(--u) * 18) calc(var(--u) * 14); padding: 0 calc(var(--u) * 34); font-weight: 700; font-size: calc(var(--u) * 40); }
+        .gr-inforow { flex: none; height: calc(var(--u) * 184); display: flex; gap: calc(var(--u) * 20); }
+        .gr-info { flex: 1; min-width: 0; display: grid; grid-template-columns: 1.15fr 1fr; align-content: center; gap: calc(var(--u) * 28) calc(var(--u) * 14); padding: 0 calc(var(--u) * 34); font-weight: 700; font-size: calc(var(--u) * 40); }
         .gr-info span { white-space: nowrap; }
-        .gr-tools { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: row; justify-content: flex-end; gap: calc(var(--u) * 20); }
-        .gr-tool { flex: 0 0 calc(var(--u) * 360); min-height: 0; color: #fff; font-weight: 800; font-size: calc(var(--u) * 44); border-radius: calc(var(--u) * 30); padding: 0; }
+        .gr-tools { flex: 0 0 calc(var(--u) * 334); display: flex; flex-direction: column; gap: calc(var(--u) * 14); }
+        .gr-tool { flex: 1; min-height: 0; color: #fff; font-weight: 800; font-size: calc(var(--u) * 44); border-radius: calc(var(--u) * 30); padding: 0; }
         .gr-tool .spin { display: inline-block; animation: grspin .8s linear infinite; }
         @keyframes grspin { to { transform: rotate(360deg); } }
-        .gr-called { flex: none; height: calc(var(--u) * 336); padding: calc(var(--u) * 6) calc(var(--u) * 20) calc(var(--u) * 18); display: flex; flex-direction: column; }
-        .gr-called-title { text-align: center; font-weight: 800; font-size: calc(var(--u) * 46); line-height: calc(var(--u) * 54); }
-        .gr-called-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(2, 1fr); gap: calc(var(--u) * 10); }
+        .gr-called { flex: none; height: calc(var(--u) * 214); padding: calc(var(--u) * 6) calc(var(--u) * 20) calc(var(--u) * 18); display: flex; flex-direction: column; }
+        .gr-called-title { text-align: center; font-weight: 800; font-size: calc(var(--u) * 52); line-height: calc(var(--u) * 66); }
+        .gr-called-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(10, 1fr); gap: calc(var(--u) * 10); }
         .gr-called-cell { background: #11174a; border: calc(var(--u) * 3) solid #4a52a8; border-radius: calc(var(--u) * 20); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
         .gr-called-cell small { font-size: calc(var(--u) * 32); font-weight: 700; }
         .gr-called-cell b { font-size: calc(var(--u) * 52); font-weight: 800; }
@@ -545,10 +552,9 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
         .gr-cardcol .bingo-col-label { color: #ffd21f !important; font-family: Georgia, 'Times New Roman', serif !important; font-size: calc(var(--u) * 84) !important; font-weight: 800 !important; padding-bottom: 0 !important; line-height: calc(var(--u) * 96); }
         .gr-cardcol .bingo-card-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 14); }
         .gr-cardcol .bingo-card-row { flex: 1; min-height: 0; margin: 0 !important; gap: calc(var(--u) * 14) !important; }
-        .gr-cardcol .bingo-cell { height: 100% !important; aspect-ratio: auto !important; background: #1d2058 !important; border: calc(var(--u) * 3) solid #2b3070 !important; color: #9a9bc2 !important; font-size: calc(var(--u) * 64) !important; font-weight: 800 !important; border-radius: calc(var(--u) * 26) !important; opacity: 1 !important; padding: 0; }
-        .gr-cardcol .bingo-cell.callable { border-color: #22d3ee !important; color: #ffffff !important; background: #17306a !important; }
+        .gr-cardcol .bingo-cell { height: 100% !important; aspect-ratio: auto !important; background: #11174a !important; border: calc(var(--u) * 4) solid #4a52a8 !important; color: #fff !important; font-size: calc(var(--u) * 64) !important; font-weight: 800 !important; border-radius: calc(var(--u) * 26) !important; opacity: 1 !important; padding: 0; }
+        .gr-cardcol .bingo-cell.callable { border-color: #22d3ee !important; }
         .gr-cardcol .bingo-cell.marked { background: #ffbf12 !important; color: #08103d !important; border-color: #ffbf12 !important; }
-        .gr-cardcol .bingo-cell.free { background: #8f7338 !important; color: #23190a !important; border-color: #8f7338 !important; }
         .gr-chat { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #11174a; border: calc(var(--u) * 4) solid #4a52a8; border-radius: calc(var(--u) * 30); padding: calc(var(--u) * 20); gap: calc(var(--u) * 12); }
         .gr-chat-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; font-size: max(11px, calc(var(--u) * 34)); line-height: 1.3; }
         .gr-chat-msg { margin-bottom: calc(var(--u) * 14); word-break: break-word; }
