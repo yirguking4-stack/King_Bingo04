@@ -361,6 +361,12 @@ bot.onText(/^\/menu(?:@\w+)?\s*$/i, async (msg) => {
 });
 
 bot.onText(/\/support/, async (msg) => {
+  // the same help sheet as in the Mini App (tree of questions, ready answers and request forms)
+  if (MINI_APP_URL && /^https:\/\//i.test(MINI_APP_URL)) {
+    return safeSend(msg.chat.id, 'ችግር ወይም ጥያቄ ካለዎት ከታች ያለውን ቁልፍ ይንኩ 👇', {
+      reply_markup: { inline_keyboard: [[{ text: '🆘 እርዳታ / Support', web_app: { url: appLink({ tab: 'support' }) } }]] },
+    });
+  }
   const row = supportRow();
   if (!row) {
     return bot.sendMessage(msg.chat.id, 'Support ገና አልተዘጋጀም። እባክዎ ቆይተው ይሞክሩ።');
