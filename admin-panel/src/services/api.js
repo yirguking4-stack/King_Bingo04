@@ -1,28 +1,34 @@
 const BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:4000';
 
+// TWO SEPARATE PANELS in one site:  /  = the Admin panel,   /agent  = the Agent panel.
+// Each has its own login and its own saved session, so an agent can never end up inside the admin panel
+// (and the owner's session is never mixed with an agent's, even in the same browser).
+export function panelMode() {
+  return typeof window !== 'undefined' && /^\/agent(\/|$)/i.test(window.location.pathname) ? 'agent' : 'admin';
+}
+
+const tokenKey = () => `kb_${panelMode()}_token`;
+
 function getToken() {
-  return localStorage.getItem('kb_admin_token');
+  return localStorage.getItem(tokenKey());
 }
 
 export function setToken(token) {
-  localStorage.setItem('kb_admin_token', token);
+  localStorage.setItem(tokenKey(), token);
 }
 
 export function clearToken() {
-  localStorage.removeItem('kb_admin_token');
-  localStorage.removeItem('kb_admin_role');
+  localStorage.removeItem(tokenKey());
 }
 
-// 'admin' (full panel) or 'agent' (only the deposit/withdrawal requests meant for him)
-export function setRole(role) {
-  localStorage.setItem('kb_admin_role', role);
-}
+// kept for older code: the role is simply which panel you are in
+export function setRole() {}
 
 export function getRole() {
-  return localStorage.getItem('kb_admin_role') === 'agent' ? 'agent' : 'admin';
+  return panelMode();
 }
 
-const staffBase = () => (getRole() === 'agent' ? '/api/agent' : '/api/admin');
+const staffBase = () => (panelMode() === 'agent' ? '/api/agent' : '/api/admin');
 
 export function isAuthenticated() {
   return Boolean(getToken());

@@ -13,7 +13,7 @@ router.use(requireAuth, requireAdmin);
 // What may the logged-in admin do? The panel uses this to show only the allowed pages and buttons.
 router.get('/me', async (req, res) => {
   const a = await adminAccess(req.user);
-  res.json({ owner: a.owner, permissions: a.perms, userId5d: req.user.user_id_5d, username: req.user.username });
+  res.json({ owner: a.owner, agent: a.agent === true, permissions: a.perms, userId5d: req.user.user_id_5d, username: req.user.username });
 });
 
 // ---- Dashboard ----

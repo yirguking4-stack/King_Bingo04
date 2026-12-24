@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { api, setToken, setRole } from '../services/api';
+import { api, setToken, panelMode } from '../services/api';
 
 export default function Login({ onLoggedIn }) {
   const [playerId, setPlayerId] = useState('');
   const [code, setCode] = useState('');
-  const [asAgent, setAsAgent] = useState(false);
+  const asAgent = panelMode() === 'agent'; // /agent = Agent panel, / = Admin panel
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -18,7 +18,6 @@ export default function Login({ onLoggedIn }) {
     try {
       const result = asAgent ? await api.agentLoginCode(playerId.trim(), code.trim()) : await api.adminLoginCode(playerId.trim(), code.trim());
       setToken(result.token);
-      setRole(asAgent ? 'agent' : 'admin');
       onLoggedIn(result.user);
     } catch (err) {
       setError(err.message);
@@ -35,10 +34,6 @@ export default function Login({ onLoggedIn }) {
           {asAgent ? 'Player ID እና የ Agent Code ያስገቡ።' : 'Player ID እና Admin Code ያስገቡ።'}
         </p>
 
-        <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-          <button className={`btn ${!asAgent ? 'btn-approve' : 'btn-outline'}`} style={{ flex: 1 }} onClick={() => setAsAgent(false)}>Admin</button>
-          <button className={`btn ${asAgent ? 'btn-approve' : 'btn-outline'}`} style={{ flex: 1 }} onClick={() => setAsAgent(true)}>Agent</button>
-        </div>
         <input
           className="text-input"
           style={{ marginBottom: 10 }}
@@ -61,6 +56,11 @@ export default function Login({ onLoggedIn }) {
         <button className="btn btn-approve" style={{ width: '100%', padding: '10px 0' }} disabled={submitting} onClick={submit}>
           {submitting ? 'በመግባት ላይ…' : 'Log in'}
         </button>
+        <p style={{ marginTop: 14, fontSize: 13, textAlign: 'center' }}>
+          <a href={asAgent ? '/' : '/agent'} style={{ color: 'var(--admin-muted)' }}>
+            {asAgent ? 'Admin ነዎት? ወደ Admin Panel' : 'Agent ነዎት? ወደ Agent Panel'}
+          </a>
+        </p>
       </div>
     </div>
   );

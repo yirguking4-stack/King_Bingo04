@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, isAuthenticated, clearToken } from './services/api';
+import { api, isAuthenticated, clearToken, panelMode } from './services/api';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Users from './pages/Users';
@@ -40,10 +40,16 @@ export default function App() {
       api
         .me()
         .then((a) => {
-          if (alive) {
-            setAccess(a);
-            setAccessError(null);
+          if (!alive) return;
+          // the two panels never mix: an agent account is refused here and an admin account is refused in the Agent panel
+          if ((panelMode() === 'agent') !== (a.agent === true)) {
+            clearToken();
+            setAccess(null);
+            setAuthed(false);
+            return;
           }
+          setAccess(a);
+          setAccessError(null);
         })
         .catch((e) => {
           if (alive) setAccessError(e.message);
@@ -68,7 +74,7 @@ export default function App() {
     setAuthed(false);
   }
 
-  const nav = access ? NAV.filter((n) => n.show(access)) : [];
+  const nav = access ? NAV.filter((n) => n.show(access) && !(panelMode() === 'agent' && n.key === 'admins')) : [];
   const current = nav.some((n) => n.key === page) ? page : nav[0] && nav[0].key;
   const perms = (access && access.permissions) || {};
   // the title follows what the SERVER says this person is: the owner = Admin, everybody else = Agent
@@ -83,6 +89,7 @@ export default function App() {
         <div className="sidebar-brand">
           <span className="crown">♛</span> KING BINGO {access ? roleLabel : ''}
         </div>
+        {access && <div style={{ fontSize: 12, opacity: 0.7, padding: '0 14px 10px' }}>Player ID {access.userId5d}</div>}
         {nav.map((item) => (
           <button key={item.key} className={current === item.key ? 'active' : ''} onClick={() => setPage(item.key)}>
             {item.label}

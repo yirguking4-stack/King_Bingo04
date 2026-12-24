@@ -49,7 +49,7 @@ async function notifyAdmins(text, kind = 'DEPOSIT', opts = {}) {
       // Approve / Reject right in Telegram (the bot checks again that the presser is an admin or an active agent)
       if (opts.txId) rows.push([{ text: '✅ Approve', callback_data: `rv:A:${opts.txId}` }, { text: '❌ Reject', callback_data: `rv:R:${opts.txId}` }]);
       rows.push([{ text: '📋 የሂሳብ እንቅስቃሴዎች', callback_data: 'acct:0' }]);
-      if (panel && /^https:\/\//i.test(panel)) rows.push([{ text: isAgent ? '🛠 Agent Panel ክፈት' : '🛠 Admin Panel ክፈት', url: panel }]);
+      if (panel && /^https:\/\//i.test(panel)) rows.push([{ text: isAgent ? '🛠 Agent Panel ክፈት' : '🛠 Admin Panel ክፈት', url: isAgent ? `${panel.replace(/\/+$/, '')}/agent` : panel }]);
       return { inline_keyboard: rows };
     };
 
