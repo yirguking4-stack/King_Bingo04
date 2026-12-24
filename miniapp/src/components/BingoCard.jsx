@@ -27,7 +27,7 @@ export default function BingoCard({ card, marked, calledSet, onToggle }) {
               return (
                 <button
                   key={col + row}
-                  className={`bingo-cell ${isMarked ? 'marked' : ''} ${wasCalled && !isMarked ? 'callable' : ''}`}
+                  className={`bingo-cell ${isMarked ? 'marked' : ''} ${isFree ? 'free' : ''} ${wasCalled && !isMarked && !isFree ? 'callable' : ''}`}
                   disabled={isFree || !wasCalled}
                   onClick={() => onToggle(num)}
                 >
@@ -74,17 +74,10 @@ export default function BingoCard({ card, marked, calledSet, onToggle }) {
           align-items: center;
           justify-content: center;
         }
-        .bingo-cell.callable {
-          border-color: var(--color-teal);
-          color: var(--color-teal);
-        }
         .bingo-cell.marked {
           background: var(--color-gold);
           color: #23190a;
           border-color: var(--color-gold);
-        }
-        .bingo-cell:disabled {
-          opacity: 0.55;
         }
       `}</style>
     </div>

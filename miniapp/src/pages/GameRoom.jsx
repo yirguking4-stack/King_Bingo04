@@ -85,7 +85,6 @@ const CSS = `
   .gr-cardcol .bingo-card-grid { flex: 1; display: flex; flex-direction: column; gap: ${u(5)}; min-height: 0; }
   .gr-cardcol .bingo-card-row { flex: 1; margin: 0; gap: ${u(5)}; min-height: 0; }
   .gr-cardcol .bingo-cell { aspect-ratio: auto; height: 100%; width: 100%; background: #11174a; border: ${u(1.5)} solid #4a52a8; color: #fff; font-size: ${u(19)}; font-weight: 800; border-radius: ${u(10)}; opacity: 1; padding: 0; }
-  .gr-cardcol .bingo-cell.callable { border-color: #22d3ee; }
   .gr-cardcol .bingo-cell.marked { background: #ffbf12; color: #08103d; border-color: #ffbf12; }
   .gr-chat { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #11174a; border: ${u(1.5)} solid #4a52a8; border-radius: ${u(12)}; overflow: hidden; padding: ${u(5)}; }
   .gr-chat-list { flex: 1; min-height: 0; overflow-y: auto; font-size: ${u(10.5)}; line-height: 1.3; padding: ${u(2)}; }
@@ -354,6 +353,10 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
     );
   }
 
+  // while waiting for players / counting down, this text covers the top bar; when the seconds end it disappears
+  const waiting = (status === 'WAITING' && waitingSecondsLeft != null) || (status === 'COUNTDOWN' && countdown != null);
+  const waitText = status === 'COUNTDOWN' ? `🎮 ጨዋታው በ ${countdown}s ውስጥ ይጀምራል` : `⏳ ሌላ ተጫዋች በመጠበቅ ላይ… ${waitingSecondsLeft}s`;
+
   const recent = calledNumbers.slice().reverse().slice(0, 10);
   while (recent.length < 10) recent.push(null);
 
@@ -362,6 +365,15 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
       <div className="gr-stage">
         {/* top bar */}
         <div className="gr-panel gr-top">
+          {waiting && <div className="gr-wait">{waitText}</div>}
+          <button
+            className="gr-back"
+            onClick={onExit}
+            disabled={status === 'WAITING' || status === 'COUNTDOWN'}
+            style={status === 'WAITING' || status === 'COUNTDOWN' ? { visibility: 'hidden' } : undefined}
+          >
+            ← Back
+          </button>
           <div className="gr-title"><span className="gr-crown">♛</span>KING BINGO</div>
           <div className="gr-credit">
             <GameIcon name="wallet" size={46} />
@@ -377,10 +389,19 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
             <span>🪙 Stake: {stake ?? '—'} ETB</span>
             <span>🏆 Win: {potTotal} ETB</span>
           </div>
-          <div className="gr-tools">
+          <div className="gr-tools" style={waiting ? { visibility: 'hidden' } : undefined}>
             <button
-              className="gr-panel gr-tool"
+              className={`gr-panel gr-tool ${voiceOn && !voiceReady ? 'needs-tap' : ''}`}
               onClick={() => {
+                if (voiceOn && !voiceReady) {
+                  // voice is ON but the phone still needs one tap to allow sound
+                  primeVoice();
+                  setTimeout(() => {
+                    setVoiceReady(isVoiceReady());
+                    speakTest();
+                  }, 400);
+                  return;
+                }
                 const next = !voiceOn;
                 setVoiceOn(next);
                 setVoiceOnState(next);
@@ -400,7 +421,9 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
 
         {/* called numbers */}
         <div className="gr-panel gr-called">
-          <div className="gr-called-title">called number</div>
+          <div className="gr-called-title">
+            {claimMsg || 'called number'}
+          </div>
           <div className="gr-called-grid">
             {recent.map((n, idx) => (
               <div key={idx} className="gr-called-cell">
@@ -430,7 +453,7 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
                   <b>—</b>
                 )}
               </div>
-              <div className="gr-count">{currentCall ? currentCall.letter : '—'} / 75</div>
+              <div className="gr-count">{calledNumbers.length > 0 ? calledNumbers.length : '—'} / 75</div>
             </div>
           </div>
           <PatternGuide stake={stake} />
@@ -488,42 +511,22 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
         <button onClick={sendChat} aria-label="Send">➤</button>
       </div>
 
-      {voiceOn && !voiceReady && (
-        <button
-          className="gr-tapvoice"
-          onClick={() => {
-            primeVoice();
-            setTimeout(() => {
-              setVoiceReady(isVoiceReady());
-              speakTest();
-            }, 400);
-          }}
-        >
-          🔊 ድምፁን ለማብራት እዚህ ይንኩ
-        </button>
-      )}
-      {(claimMsg || (status === 'WAITING' && waitingSecondsLeft != null) || (status === 'COUNTDOWN' && countdown != null)) && (
-        <div className="gr-toast">
-          {status === 'WAITING' && waitingSecondsLeft != null && `⏳ ሌላ ተጫዋች በመጠበቅ ላይ… ${waitingSecondsLeft}s`}
-          {status === 'COUNTDOWN' && countdown != null && `🎮 ጨዋታው በ ${countdown}s ውስጥ ይጀምራል`}
-          {claimMsg && <div>{claimMsg}</div>}
-        </div>
-      )}
-
       <style>{`
 
         /* The whole game room is ONE fixed full screen: it never scrolls or slides. Every size is a share of the design width (1260). */
         .gr-root { --gh: var(--tg-viewport-stable-height, 100svh); --u: min(calc(100vw / 1260), calc(var(--gh) / 2139)); position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #070a2c; color: #fff; display: flex; justify-content: center; touch-action: manipulation; overscroll-behavior: none; }
         .gr-stage { width: calc(var(--u) * 1260); max-width: 100vw; height: 100%; padding: calc(var(--u) * 14); display: flex; flex-direction: column; justify-content: space-between; gap: calc(var(--u) * 14); }
         .gr-panel { background: #11174a; border: calc(var(--u) * 4) solid #4a52a8; border-radius: calc(var(--u) * 34); }
-        .gr-top { flex: none; height: calc(var(--u) * 138); display: flex; align-items: center; justify-content: space-between; padding: 0 calc(var(--u) * 36); }
-        .gr-title { font-weight: 800; font-size: calc(var(--u) * 78); display: flex; align-items: center; gap: calc(var(--u) * 14); white-space: nowrap; }
-        .gr-crown { font-size: calc(var(--u) * 78); }
-        .gr-credit { display: flex; align-items: center; gap: calc(var(--u) * 14); font-weight: 800; font-size: calc(var(--u) * 46); white-space: nowrap; }
+        .gr-top { position: relative; flex: none; height: calc(var(--u) * 138); display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 12); padding: 0 calc(var(--u) * 30); }
+        .gr-title { font-weight: 800; font-size: calc(var(--u) * 64); display: flex; align-items: center; gap: calc(var(--u) * 14); white-space: nowrap; }
+        .gr-crown { font-size: calc(var(--u) * 64); }
+        .gr-back { background: none; border: none; color: #fff; font-weight: 800; font-size: calc(var(--u) * 40); padding: 0; white-space: nowrap; }
+        .gr-credit { display: flex; align-items: center; gap: calc(var(--u) * 10); font-weight: 800; font-size: calc(var(--u) * 40); white-space: nowrap; }
         .gr-credit img { width: calc(var(--u) * 60) !important; height: calc(var(--u) * 60) !important; }
         .gr-inforow { flex: none; height: calc(var(--u) * 184); display: flex; gap: calc(var(--u) * 20); }
         .gr-info { flex: 1; min-width: 0; display: grid; grid-template-columns: 1.15fr 1fr; align-content: center; gap: calc(var(--u) * 28) calc(var(--u) * 14); padding: 0 calc(var(--u) * 34); font-weight: 700; font-size: calc(var(--u) * 40); }
         .gr-info span { white-space: nowrap; }
+        .gr-wait { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; background: #11174a; border-radius: inherit; font-weight: 800; font-size: calc(var(--u) * 50); text-align: center; padding: 0 calc(var(--u) * 20); }
         .gr-tools { flex: 0 0 calc(var(--u) * 334); display: flex; flex-direction: column; gap: calc(var(--u) * 14); }
         .gr-tool { flex: 1; min-height: 0; color: #fff; font-weight: 800; font-size: calc(var(--u) * 44); border-radius: calc(var(--u) * 30); padding: 0; }
         .gr-tool .spin { display: inline-block; animation: grspin .8s linear infinite; }
@@ -547,14 +550,18 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
         .gr-cardlabel { flex: none; font-weight: 800; font-size: calc(var(--u) * 58); text-align: center; line-height: calc(var(--u) * 76); }
         .gr-bottom { flex: 1; min-height: 0; display: flex; gap: calc(var(--u) * 20); }
         .gr-cardcol { flex: 0 0 calc(var(--u) * 844); min-width: 0; min-height: 0; }
-        .gr-cardcol .bingo-card { height: 100%; display: flex; flex-direction: column; background: #11174a; border: calc(var(--u) * 4) solid #4a52a8; border-radius: calc(var(--u) * 30); padding: calc(var(--u) * 14) calc(var(--u) * 22) calc(var(--u) * 22); }
+        .gr-cardcol .bingo-card { height: 100%; display: flex; flex-direction: column; background: #1c2050; border: calc(var(--u) * 4) solid #4a52a8; border-radius: calc(var(--u) * 30); padding: calc(var(--u) * 14) calc(var(--u) * 22) calc(var(--u) * 22); }
         .gr-cardcol .bingo-card-header { gap: calc(var(--u) * 14); flex: none; }
         .gr-cardcol .bingo-col-label { color: #ffd21f !important; font-family: Georgia, 'Times New Roman', serif !important; font-size: calc(var(--u) * 84) !important; font-weight: 800 !important; padding-bottom: 0 !important; line-height: calc(var(--u) * 96); }
         .gr-cardcol .bingo-card-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 14); }
         .gr-cardcol .bingo-card-row { flex: 1; min-height: 0; margin: 0 !important; gap: calc(var(--u) * 14) !important; }
-        .gr-cardcol .bingo-cell { height: 100% !important; aspect-ratio: auto !important; background: #11174a !important; border: calc(var(--u) * 4) solid #4a52a8 !important; color: #fff !important; font-size: calc(var(--u) * 64) !important; font-weight: 800 !important; border-radius: calc(var(--u) * 26) !important; opacity: 1 !important; padding: 0; }
-        .gr-cardcol .bingo-cell.callable { border-color: #22d3ee !important; }
+        .gr-cardcol .bingo-cell { height: 100% !important; aspect-ratio: auto !important; background: #1c1c4c !important; border: calc(var(--u) * 4) solid #242858 !important; color: #b9b7e0 !important; font-size: calc(var(--u) * 64) !important; font-weight: 800 !important; border-radius: calc(var(--u) * 26) !important; opacity: 1 !important; padding: 0; }
+        .gr-cardcol .bingo-cell:disabled { opacity: 1 !important; color: #b9b7e0 !important; }
+        /* a CALLED number: only its box outline turns white (the hint). Nothing else changes. */
+        .gr-cardcol .bingo-cell.callable { border-color: #ffffff !important; }
         .gr-cardcol .bingo-cell.marked { background: #ffbf12 !important; color: #08103d !important; border-color: #ffbf12 !important; }
+        .gr-cardcol .bingo-cell.marked:disabled { color: #08103d !important; }
+        .gr-cardcol .bingo-cell.free, .gr-cardcol .bingo-cell.free:disabled { background: #90703c !important; border-color: #90703c !important; color: #1a1030 !important; }
         .gr-chat { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #11174a; border: calc(var(--u) * 4) solid #4a52a8; border-radius: calc(var(--u) * 30); padding: calc(var(--u) * 20); gap: calc(var(--u) * 12); }
         .gr-chat-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; font-size: max(11px, calc(var(--u) * 34)); line-height: 1.3; }
         .gr-chat-msg { margin-bottom: calc(var(--u) * 14); word-break: break-word; }
@@ -564,9 +571,9 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
         .gr-chat-btn { flex: none; height: calc(var(--u) * 160); border: none; border-bottom: calc(var(--u) * 12) solid #0a4bad; background: #1677ff; color: #fff; font-weight: 800; font-size: calc(var(--u) * 66); border-radius: calc(var(--u) * 50); display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 14); }
         .gr-chat-btn span { font-size: calc(var(--u) * 66); }
         .gr-actions { flex: none; height: calc(var(--u) * 220); display: flex; align-items: center; gap: calc(var(--u) * 36); padding: 0 calc(var(--u) * 36); }
-        .gr-bingo { flex: 0 0 calc(var(--u) * 722); height: calc(var(--u) * 174); border: none; border-radius: calc(var(--u) * 44); font-family: Georgia, 'Times New Roman', serif; font-weight: 800; font-size: calc(var(--u) * 124); line-height: 1; color: #08103d; background: #ffbf12; opacity: .6; }
+        .gr-bingo { flex: 0 0 calc(var(--u) * 690); height: calc(var(--u) * 174); border: none; border-radius: calc(var(--u) * 44); font-family: Georgia, 'Times New Roman', serif; font-weight: 800; font-size: calc(var(--u) * 124); line-height: 1; color: #08103d; background: #ffbf12; opacity: .6; }
         .gr-bingo:not(:disabled) { opacity: 1; }
-        .gr-auto { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 14); font-weight: 800; font-size: calc(var(--u) * 54); }
+        .gr-auto { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 14); font-weight: 800; font-size: calc(var(--u) * 46); white-space: nowrap; }
         .gr-switch { flex: none; width: calc(var(--u) * 174); height: calc(var(--u) * 92); border-radius: calc(var(--u) * 46); background: #4b5280; position: relative; transition: background .15s; }
         .gr-switch.on { background: #18c43c; }
         .gr-switch i { position: absolute; top: calc(var(--u) * 8); left: calc(var(--u) * 8); width: calc(var(--u) * 76); height: calc(var(--u) * 76); border-radius: 50%; background: #fff; transition: transform .15s; }
@@ -575,8 +582,7 @@ export default function GameRoom({ roomCode, balance, myUserId5d, onExit, onPlay
         .gr-chat-bar.open { opacity: 1; pointer-events: auto; }
         .gr-chat-bar input { flex: 1; min-width: 0; background: #070a2c; border: 1px solid #4a52a8; border-radius: 10px; color: #fff; padding: 10px; font-size: 16px; }
         .gr-chat-bar button { background: #ffbf12; border: none; border-radius: 10px; padding: 0 16px; font-size: 18px; }
-        .gr-tapvoice { position: fixed; left: 8px; right: 8px; top: 8px; z-index: 55; background: #11174a; border: 1px solid #22d3ee; color: #22d3ee; border-radius: 10px; padding: 8px; font-size: 13px; }
-        .gr-toast { position: fixed; left: 8px; right: 8px; top: 8px; z-index: 54; background: #11174a; border: 1px solid #4a52a8; border-radius: 12px; padding: 8px 12px; font-size: 13px; text-align: center; pointer-events: none; }
+        .gr-tool.needs-tap { border-color: #22d3ee; }
 
       `}</style>
 

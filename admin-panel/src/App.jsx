@@ -10,7 +10,6 @@ import DamaRooms from './pages/DamaRooms';
 import AuditLogs from './pages/AuditLogs';
 import Settings from './pages/Settings';
 import Admins from './pages/Admins';
-import Support from './pages/Support';
 
 // `show(access)` decides who sees the page. access = { owner, permissions: { adjust, suspend, approve, games, audit, settings } }
 // Admins AND Agents are treated the same way: only the switches the owner turned ON open a page.
@@ -23,7 +22,6 @@ const NAV = [
   { key: 'dama', label: 'King Dama', show: (a) => a.permissions.games },
   { key: 'audit', label: 'Audit Logs', show: (a) => a.permissions.audit },
   { key: 'settings', label: 'Settings', show: (a) => a.permissions.settings },
-  { key: 'support', label: 'Support', show: (a) => a.owner },
   { key: 'admins', label: 'Agent', show: (a) => a.owner },
 ];
 
@@ -104,7 +102,6 @@ export default function App() {
         {access && current === 'dama' && <DamaRooms perms={perms} />}
         {access && current === 'audit' && <AuditLogs />}
         {access && current === 'settings' && <Settings />}
-        {access && current === 'support' && <Support />}
         {access && current === 'admins' && <Admins />}
       </main>
     </div>

@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import WebApp from '../services/telegram';
 
 // Admin's Telegram username (without @). Set VITE_SUPPORT_USERNAME in Vercel (miniapp project).
@@ -22,21 +21,11 @@ const TOPICS = [
 ];
 
 export default function Support() {
-  // opened from the bot (/support or the "እርዳታ" button): show the same help sheet as everywhere else
-  const openSheet = () => window.dispatchEvent(new Event('king-support-open'));
-  useEffect(() => {
-    const t = setTimeout(openSheet, 150);
-    return () => clearTimeout(t);
-  }, []);
-
   return (
     <div className="app-content">
       <h1 className="section-title">🆘 እርዳታ / Support</h1>
 
       <div className="ticket-card">
-        <button className="btn-primary" style={{ width: '100%', marginBottom: 14 }} onClick={openSheet}>
-          🆘 እገዛ ክፈት
-        </button>
         <p style={{ marginTop: 0 }}>ችግር ከገጠመዎት በቀጥታ Admin ን በ Telegram ያነጋግሩ።</p>
         <ul style={{ paddingLeft: 18, margin: '8px 0 14px', color: 'var(--color-text-muted)', fontSize: 13, lineHeight: 1.7 }}>
           {TOPICS.map((t) => (
