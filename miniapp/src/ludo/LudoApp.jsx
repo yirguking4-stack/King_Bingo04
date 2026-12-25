@@ -16,6 +16,7 @@ export default function LudoApp({ profile, onExit, onWalletRefresh }) {
   const [mine, setMine] = useState([]);
   const [room, setRoom] = useState(null);
   const [events, setEvents] = useState([]);
+  const [chat, setChat] = useState(null);
   const [toast, setToast] = useState(null);
   const [busy, setBusy] = useState(false);
   const offsetRef = useRef(0);
@@ -60,6 +61,8 @@ export default function LudoApp({ profile, onExit, onWalletRefresh }) {
         if (prevStatus.current !== st.status && ['FINISHED', 'CANCELLED'].includes(st.status)) onWalletRefresh?.();
         prevStatus.current = st.status;
       }
+    } else if (msg.type === 'ludo_chat') {
+      if (msg.payload.code === viewRef.current.code) setChat({ ...msg.payload, n: `${Date.now()}${Math.random()}` });
     } else if (msg.type === 'ludo_error') {
       hapticError();
       say(msg.payload.message);
@@ -83,6 +86,7 @@ export default function LudoApp({ profile, onExit, onWalletRefresh }) {
     prevStatus.current = null;
     setRoom(null);
     setEvents([]);
+    setChat(null);
     setView({ name: 'room', code });
   }
 
@@ -144,6 +148,7 @@ export default function LudoApp({ profile, onExit, onWalletRefresh }) {
           balance={profile?.wallet?.balance}
           connected={connected}
           send={send}
+          chat={chat}
           onLobby={toLobby}
           onLeave={onLeave}
           onPlayAgain={onPlayAgain}

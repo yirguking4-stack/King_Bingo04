@@ -1,11 +1,11 @@
 // Board geometry. MUST match backend/src/ludo/ludoEngine.js:
 //   52 shared track squares, seat start squares [0,13,26,39], token pos -1 = yard, 0..50 track,
-//   51..55 private lane, 56 = centre. Seats clockwise: 0 green (top-left), 1 red (top-right),
-//   2 blue (bottom-right), 3 yellow (bottom-left).
+//   51..55 private lane, 56 = centre. Seats clockwise: 0 red (top-left), 1 green (top-right),
+//   2 yellow (bottom-right), 3 blue (bottom-left).
 export const SEAT_START = [0, 13, 26, 39];
 export const SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
-export const COLORS = ['green', 'red', 'blue', 'yellow'];
-export const COLOR_HEX = { green: '#14c943', red: '#f01c1f', blue: '#1488f6', yellow: '#fcd20f' };
+export const COLORS = ['red', 'green', 'yellow', 'blue'];
+export const COLOR_HEX = { green: '#12cc35', red: '#ee1b22', blue: '#0a93fb', yellow: '#ffd312' };
 export const COLOR_DARK = { green: '#0b8a22', red: '#b80d10', blue: '#0a56c4', yellow: '#c99f07' };
 export const COLOR_PILL = { green: '#04420a', red: '#5c0606', blue: '#052a66', yellow: '#5a4506' };
 export const COLOR_NAME_AM = { green: 'አረንጓዴ', red: 'ቀይ', blue: 'ሰማያዊ', yellow: 'ቢጫ' };
@@ -37,8 +37,8 @@ export const LANES = [
   [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
 ];
 
-const YARD_BASE = [[0, 0], [0, 9], [9, 9], [9, 0]]; // [row, col] of each 6x6 yard
-const YARD_SLOTS = [[1.5, 1.5], [1.5, 4.5], [4.5, 1.5], [4.5, 4.5]]; // [dy, dx] inside the yard
+export const YARD_BASE = [[0, 0], [0, 9], [9, 9], [9, 0]]; // [row, col] of each 6x6 yard
+export const YARD_SLOTS = [[2.1, 2], [2.1, 4], [4.1, 2], [4.1, 4]]; // [dy, dx] inside the yard
 const CENTRE_OFFSET = [[-0.85, 0], [0, -0.85], [0.85, 0], [0, 0.85]]; // [dx, dy] per seat
 
 /** Centre point (in 15x15 board units) of a token. */

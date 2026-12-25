@@ -185,3 +185,58 @@
   80%  { transform: translate(-50%, -58%) scale(1); opacity: 1; }
   100% { transform: translate(-50%, -78%) scale(.9); opacity: 0; }
 }
+
+/* ===== New game-room design ===== */
+.lu-root.lu-room {
+  background-color: #0b47c9;
+  background-image: radial-gradient(circle, rgba(3,28,110,.55) 7px, transparent 8px),
+    linear-gradient(45deg, transparent 44%, rgba(70,150,255,.22) 45% 55%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, rgba(3,28,110,.35) 45% 55%, transparent 56%);
+  background-size: 46px 46px, 92px 92px, 92px 92px;
+}
+.lu-room .lu-room-top, .lu-room .lu-room-sub { background: #061c4d; border-color: #1f6fd6; }
+.lu-room .lu-boardwrap { background: #fff; border: 3px solid #6fc3ff; padding: 4px; border-radius: 14px; }
+.lu-room .lu-board { overflow: visible; border-radius: 6px; }
+.lu-fx { inset: 4px; }
+.lu-room .lu-pl2 { background: #071c4a; border: 3px solid #ffc928; height: 60px; }
+.lu-room .lu-pl2.turn { box-shadow: 0 0 0 3px var(--c), 0 0 16px 3px var(--c); }
+.lu-room .lu-pl2 .av { border-color: #ffc928; background: #4db5ff; display: grid; place-items: center; }
+.lu-pl2 .av .person { font-size: 30px; line-height: 1; }
+.lu-room .lu-pl2 .dice-ring { border: 0; background: none; margin-right: 4px; border-radius: 10px; }
+.lu-room .lu-pl2 .dice-ring .lu-die { width: 44px; height: 44px; padding: 5px; }
+.lu-room .lu-pl2 .dice-ring .lu-die i { width: 8px; height: 8px; }
+.lu-room .lu-die { opacity: 1; background: #fff; }
+.lu-room .lu-die i { background: #0a2f9c; }
+/* heartbeat: only on the dice of the player who has to roll, on that player's own screen */
+.lu-room .lu-die.mine { animation: none; box-shadow: 0 0 0 3px #35e06a; }
+.lu-pl2 .dice-ring.beat { animation: lu-beat 1s infinite; }
+@keyframes lu-beat { 0%, 40%, 100% { transform: scale(1); } 15% { transform: scale(1.22); } 28% { transform: scale(1.05); } 32% { transform: scale(1.16); } }
+
+.lu-chatbar { display: flex; align-items: center; gap: 10px; background: #08266b; border: 1px solid #2b7be0; border-radius: 16px; padding: 4px; min-height: 58px; }
+.lu-chatbtn { width: 110px; height: 50px; flex-shrink: 0; border-radius: 16px; border: 3px solid #ffc928; background: #061c4d; font-size: 28px; cursor: pointer; }
+.lu-chatbar .note { flex: 1; color: #dbe9ff; font-size: 12px; text-align: center; }
+.lu-chat-back { position: fixed; inset: 0; z-index: 15; }
+.lu-chat { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 464px; margin: 0 auto; z-index: 16; background: #041b4d; border: 1px solid #2b6bc4; border-radius: 18px; overflow: hidden; }
+.lu-chat .tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: #134383; }
+.lu-chat .tabs button { background: none; border: 0; border-bottom: 3px solid transparent; font-size: 28px; padding: 10px; cursor: pointer; }
+.lu-chat .tabs button.on { background: rgba(255,255,255,.14); border-bottom-color: #ffc928; }
+.lu-chat .items { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 12px; height: 214px; overflow-y: auto; align-content: start; }
+.lu-chat .items.text { grid-template-columns: repeat(3, 1fr); }
+.lu-chat .items button { min-height: 62px; background: #08306b; border: 1px solid #1d4f96; border-radius: 14px; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; cursor: pointer; }
+.lu-chat .items.emoji button, .lu-chat .items.react button { min-height: 90px; }
+.lu-chat .ic { font-size: 40px; line-height: 1; }
+.lu-chat .text .tx { font-weight: 800; font-size: 15px; }
+.lu-chat .react .tx { color: #ffd43b; font-weight: 900; font-size: 11px; text-align: center; }
+
+.lu-say { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; animation: lu-say .25s ease-out both; }
+.lu-say .ic { font-size: min(15vw, 66px); line-height: 1; filter: drop-shadow(0 3px 6px rgba(0,0,0,.55)); }
+.lu-say .tx { background: #041b4d; border: 2px solid #ffc928; color: #ffd43b; font-weight: 900; font-size: 13px; border-radius: 12px; padding: 4px 10px; white-space: nowrap; }
+@keyframes lu-say { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } }
+/* keep masked names fully visible on narrow phones */
+.lu-room .lu-players2 { gap: 6px; }
+.lu-room .lu-pl2 { gap: 3px; }
+.lu-room .lu-pl2 .av { width: 48px; height: 48px; border-width: 3px; }
+.lu-room .lu-pl2 .nm b { font-size: 13px; }
+.lu-room .lu-pl2 .dice-ring { width: 42px; height: 42px; margin-right: 3px; }
+.lu-room .lu-pl2 .dice-ring .lu-die { width: 40px; height: 40px; }
+.lu-room .lu-pl2 .dice-ring .lu-die i { width: 7px; height: 7px; }

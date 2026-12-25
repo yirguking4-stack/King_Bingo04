@@ -1,22 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 import LudoBoard from './LudoBoard';
-import { COLORS, COLOR_HEX, COLOR_PILL, COLOR_NAME_AM } from './geometry';
+import { COLORS, COLOR_HEX, COLOR_NAME_AM } from './geometry';
 import GameIcon from '../components/GameIcon';
+import { CHAT_TABS, CHAT_BY_ID } from './chatItems';
 import Confetti from './Confetti';
 import { Die, useNow, secondsLeft, mmss, betLabel, setSoundOn, playRattle, playStep, playCapture, playWin } from './ludoUtils';
 
 // centre of each seat's yard (box) in board units, for the emoji overlay
 const YARD_CENTRE = [[3, 3], [12, 3], [12, 12], [3, 12]];
 
-function Avatar({ color }) {
+function ChatPanel({ onPick, onClose }) {
+  const [tab, setTab] = useState('text');
+  const current = CHAT_TABS.find((t) => t.key === tab);
   return (
-    <svg viewBox="0 0 64 64" className="lu-avatar-svg" aria-hidden="true">
-      <circle cx="32" cy="32" r="32" fill={COLOR_HEX[color]} opacity="0.35" />
-      <path d="M8 64 C10 46 22 42 32 42 C42 42 54 46 56 64 Z" fill={COLOR_HEX[color]} />
-      <rect x="27" y="34" width="10" height="10" rx="4" fill="#f2c9a0" />
-      <ellipse cx="32" cy="26" rx="11" ry="13" fill="#f6d7b8" />
-      <path d="M20 25 C19 11 30 8 38 11 C46 13 46 22 44 26 C41 21 34 19 28 19 C24 19 21 21 20 25 Z" fill="#14161a" />
-    </svg>
+    <>
+      <div className="lu-chat-back" onClick={onClose} />
+      <div className="lu-chat">
+        <div className="tabs">
+          {CHAT_TABS.map((t) => <button key={t.key} className={t.key === tab ? 'on' : ''} onClick={() => setTab(t.key)}>{t.tab}</button>)}
+        </div>
+        <div className={`items ${tab}`}>
+          {current.items.map((i) => (
+            <button key={i.id} onClick={() => onPick(i.id)}>
+              {i.icon && <span className="ic">{i.icon}</span>}
+              {i.text && <span className="tx">{i.text}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -28,30 +40,28 @@ function PlayerCard({ p, game, now, offset, isMe, rolling, flick, onRoll, seat, 
   const canRoll = isTurn && isMe && game.phase === 'ROLL';
   const shown = rollingNow ? flick : isTurn && game.phase === 'MOVE' ? game.dice : null;
   let status = '';
-  let cls = '';
-  if (p.removed) { status = 'ተወግዷል'; cls = 'warn'; }
-  else if (isTurn) { status = game.phase === 'ROLL' ? 'ዳይስ ይጥላል' : 'ቶከን ይመርጣል'; cls = 'on'; }
+  if (p.removed) status = 'ተወግዷል';
   else if (!p.connected) status = 'offline';
   return (
-    <div className={`lu-pl2${isTurn ? ' turn' : ''}${p.removed ? ' out' : ''}`} style={{ '--c': COLOR_HEX[p.color], '--cd': COLOR_PILL[p.color] }}>
+    <div className={`lu-pl2${isTurn ? ' turn' : ''}${p.removed ? ' out' : ''}`} style={{ '--c': COLOR_HEX[p.color] }}>
       <div className="av">
-        <Avatar color={p.color} />
+        <span className="person" aria-hidden="true">👤</span>
         <span className="bet">{bet > 0 ? bet : 'Free'}</span>
       </div>
       <div className="nm">
         <b>{p.name}{isMe ? ' ★' : ''}</b>
-        {status && <span className={`st ${cls}`}>{status}</span>}
-        {p.missed > 0 && !p.removed && <span className="st warn">⚠ {p.missed}/2</span>}
+        {status && <span className="st">{status}</span>}
+        {isMe && p.missed > 0 && !p.removed && <span className="st warn">⚠ {p.missed}/2</span>}
       </div>
-      <div className="dice-ring">
-        {isTurn || rollingNow ? <Die value={shown} mine={canRoll && !rollingNow} rolling={rollingNow} onClick={onRoll} /> : <Die value={null} />}
+      <div className={`dice-ring${canRoll && !rollingNow ? ' beat' : ''}`}>
+        {isTurn || rollingNow ? <Die value={shown || 6} mine={canRoll && !rollingNow} rolling={rollingNow} onClick={onRoll} /> : <Die value={6} />}
         {isTurn && <span className={`clock${left != null && left <= 5 ? ' low' : ''}`}>{left}</span>}
       </div>
     </div>
   );
 }
 
-export default function LudoRoom({ state, events, offset, me, balance, connected, send, onLobby, onLeave, onPlayAgain, onRefresh }) {
+export default function LudoRoom({ state, events, offset, me, balance, connected, send, chat, onLobby, onLeave, onPlayAgain, onRefresh }) {
   const now = useNow(250);
   const [sound, setSound] = useState(true);
   const [note, setNote] = useState('');
@@ -60,12 +70,21 @@ export default function LudoRoom({ state, events, offset, me, balance, connected
   const [fx, setFx] = useState([]); // emoji shown in a player's own yard: { id, kind: 'sad' | 'cool', seat }
   const [bursts, setBursts] = useState([]); // ids of confetti bursts in the middle of the board
   const boardRef = useRef(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [bubbles, setBubbles] = useState({}); // seat -> { id, n }
   const [reveal, setReveal] = useState(null); // { seat, value } shown big for a moment after the roll
   const rollRef = useRef(null);
   rollRef.current = roll;
   const prevStatus = useRef(null);
 
   useEffect(() => setSoundOn(sound), [sound]);
+
+  // a chat item sits in the sender's yard for 3 seconds
+  useEffect(() => {
+    if (!chat) return;
+    setBubbles((b) => ({ ...b, [chat.seat]: chat }));
+    setTimeout(() => setBubbles((b) => (b[chat.seat]?.n === chat.n ? { ...b, [chat.seat]: null } : b)), 3000);
+  }, [chat]);
 
   const addFx = (kind, seat) => {
     const id = `${Date.now()}${Math.random()}`;
@@ -215,11 +234,6 @@ export default function LudoRoom({ state, events, offset, me, balance, connected
   }
 
   // ---------------- playing / finished ----------------
-  const myTurn = game && game.phase !== 'DONE' && game.turn === mySeat;
-  const turnPlayer = game ? bySeat(game.turn) : null;
-  let status = '';
-  if (game && game.phase === 'ROLL') status = myTurn ? '🎲 ተራዎ ነው — ዳይሱን ይንኩ' : `የ ${turnPlayer?.name || ''} ተራ`;
-  if (game && game.phase === 'MOVE') status = myTurn ? (game.legal.length ? `ዳይስ ${game.dice} — ቶከን ይምረጡ` : `ዳይስ ${game.dice} — እርምጃ የለም`) : `${turnPlayer?.name || ''} ዳይስ ${game.dice}`;
   const winner = state.players.find((p) => p.winner);
   const iWon = winner && winner.userId5d === me;
   const seats = game ? game.seats : [];
@@ -238,6 +252,16 @@ export default function LudoRoom({ state, events, offset, me, balance, connected
               {f.kind === 'sad' ? '😭' : '😎'}
             </span>
           ))}
+          {Object.entries(bubbles).map(([seat, m]) => {
+            const item = m && CHAT_BY_ID[m.id];
+            if (!item) return null;
+            return (
+              <span key={m.n} className={`lu-say${item.icon ? '' : ' only-text'}`} style={{ left: `${YARD_CENTRE[seat][0] / 0.15}%`, top: `${YARD_CENTRE[seat][1] / 0.15}%` }}>
+                {item.icon && <span className="ic">{item.icon}</span>}
+                {item.text && <span className="tx">{item.text}</span>}
+              </span>
+            );
+          })}
         </div>
         {bursts.map((id) => <Confetti key={id} seconds={3.2} getOrigin={boardCentre} />)}
         {(roll || reveal) && (
@@ -249,8 +273,11 @@ export default function LudoRoom({ state, events, offset, me, balance, connected
       <div className="lu-players2">
         {[3, 2].map((s) => <PlayerCard key={s} seat={s} p={seats.includes(s) ? bySeat(s) : null} game={game} now={now} offset={offset} isMe={mySeat === s} rolling={roll && roll.seat === s} flick={flick} onRoll={() => { beginRoll(s); send('ludo_roll', { code: state.code }); }} bet={state.bet} />)}
       </div>
-      <div className="lu-status">{status}</div>
-      <div className="lu-muted" style={{ textAlign: 'center', minHeight: 16 }}>{note}</div>
+      <div className="lu-chatbar">
+        <button className="lu-chatbtn" onClick={() => setChatOpen(true)} disabled={mySeat === null || state.status !== 'IN_PROGRESS'} aria-label="Chat">💬</button>
+        <span className="note">{note}</span>
+      </div>
+      {chatOpen && state.status === 'IN_PROGRESS' && <ChatPanel onClose={() => setChatOpen(false)} onPick={(id) => { send('ludo_chat', { code: state.code, id }); setChatOpen(false); }} />}
       {mePlayer?.removed && state.status === 'IN_PROGRESS' && <div className="lu-resume" style={{ borderColor: 'var(--lu-red)', background: '#3a2224' }}>ከጨዋታው ተወግደዋል (2 ተከታታይ ያመለጠ ዳይስ)።</div>}
 
       {iWon && state.status === 'FINISHED' && <Confetti />}

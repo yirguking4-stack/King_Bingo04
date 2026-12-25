@@ -1,29 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { TRACK, LANES, SAFE, SEAT_START, COLORS, COLOR_HEX, COLOR_DARK, tokenXY, walkStep } from './geometry';
+import { TRACK, LANES, SAFE, SEAT_START, COLORS, COLOR_HEX, tokenXY, YARD_SLOTS, YARD_BASE, walkStep } from './geometry';
 
-const YARDS = [[0, 0], [0, 9], [9, 9], [9, 0]]; // [row, col]
 const STACK = [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]];
 
-function Star({ x, y, fill }) {
+// outlined star on the four safe squares
+function Star({ x, y }) {
   const pts = [];
   for (let i = 0; i < 10; i += 1) {
-    const r = i % 2 === 0 ? 0.31 : 0.13;
+    const r = i % 2 === 0 ? 0.38 : 0.17;
     const a = (Math.PI / 5) * i - Math.PI / 2;
     pts.push(`${(x + r * Math.cos(a)).toFixed(3)},${(y + r * Math.sin(a)).toFixed(3)}`);
   }
-  return <polygon points={pts.join(' ')} fill={fill} />;
+  return <polygon points={pts.join(' ')} fill="none" stroke="#14336b" strokeWidth="0.08" strokeLinejoin="round" />;
 }
 
-// pawn drawn around (0,0); `s` scales it
-function Pawn({ color, s = 1, glow }) {
+// entry arrows: [row, col, rotation] per seat
+const ARROWS = [[7, 0, 0], [0, 7, 90], [7, 14, 180], [14, 7, 270]];
+
+// map-pin token: the tip stands on (0,0)
+function Pin({ color, s = 1 }) {
   return (
     <g transform={`scale(${s})`}>
-      {glow && <ellipse cx="0" cy="0.3" rx="0.42" ry="0.2" fill="#fff" opacity="0.45" />}
-      <ellipse cx="0" cy="0.34" rx="0.31" ry="0.12" fill="rgba(0,0,0,.35)" />
-      <path d="M-0.3 0.32 C-0.28 0.12 -0.12 0.02 -0.1 -0.1 L0.1 -0.1 C0.12 0.02 0.28 0.12 0.3 0.32 Z" fill={color} stroke="rgba(0,0,0,.35)" strokeWidth="0.03" />
-      <circle cx="0" cy="-0.2" r="0.17" fill={color} stroke="rgba(0,0,0,.35)" strokeWidth="0.03" />
-      <path d="M-0.18 0.26 C-0.17 0.12 -0.08 0.06 -0.06 -0.02" stroke="#fff" strokeOpacity="0.55" strokeWidth="0.06" fill="none" strokeLinecap="round" />
-      <circle cx="-0.06" cy="-0.26" r="0.05" fill="#fff" opacity="0.7" />
+      <circle r="0.3" fill="none" stroke="#7d2a35" strokeWidth="0.14" />
+      <path d="M0 0.04 C-0.12 -0.2 -0.46 -0.42 -0.46 -0.76 A0.46 0.46 0 1 1 0.46 -0.76 C0.46 -0.42 0.12 -0.2 0 0.04 Z" fill="#e4e7ec" stroke="#6b7280" strokeWidth="0.04" />
+      <circle cy="-0.77" r="0.29" fill={color} stroke="#27364d" strokeWidth="0.06" />
+      <path d="M-0.17 -0.85 A0.19 0.19 0 0 1 0 -0.96" fill="none" stroke="#fff" strokeOpacity="0.7" strokeWidth="0.06" strokeLinecap="round" />
     </g>
   );
 }
@@ -88,56 +89,57 @@ export default function LudoBoard({ seats, tokens: targetTokens, legal = [], tur
 
   return (
     <svg viewBox="0 0 15 15" className="lu-board" role="img" aria-label="Ludo board">
-      <rect x="0" y="0" width="15" height="15" rx="0.4" fill="#01374c" />
-      {YARDS.map(([r, c], seat) => {
-        const on = seats.includes(seat);
-        const col = COLORS[seat];
+      <rect x="0" y="0" width="15" height="15" fill="#fff" />
+      {YARD_BASE.map(([r, c], seat) => {
+        const col = COLOR_HEX[COLORS[seat]];
         return (
-          <g key={seat} opacity={on ? 1 : 0.4}>
-            <rect x={c + 0.05} y={r + 0.05} width="5.9" height="5.9" rx="0.55" fill={COLOR_HEX[col]} />
-            <rect x={c + 0.95} y={r + 0.95} width="4.1" height="4.1" rx="0.5" fill={COLOR_DARK[col]} />
+          <g key={seat}>
+            <rect x={c} y={r} width="6" height="6" rx="0.2" fill={col} />
+            <rect x={c + 0.95} y={r + 0.95} width="4.1" height="4.1" rx="0.25" fill="#fff" />
+            {YARD_SLOTS.map(([dy, dx]) => <circle key={`${dy}${dx}`} cx={c + dx} cy={r + dy} r="0.62" fill={col} stroke="rgba(0,0,0,.25)" strokeWidth="0.07" />)}
           </g>
         );
       })}
 
-      {/* track squares (white; start squares take the seat colour; stars on safe squares) */}
+      {/* track squares (start squares take the seat colour; outline stars on the other safe squares) */}
       {TRACK.map(([r, c], i) => {
         const startSeat = SEAT_START.indexOf(i);
-        const ownerSeat = SAFE.has(i) && startSeat < 0 ? SEAT_START.indexOf((i - 8 + 52) % 52) : -1;
         return (
           <g key={`t${i}`}>
-            <rect x={c + 0.04} y={r + 0.04} width="0.92" height="0.92" rx="0.1" fill={startSeat >= 0 ? COLOR_HEX[COLORS[startSeat]] : '#f5f4f3'} stroke="rgba(0,0,0,.18)" strokeWidth="0.03" />
-            {startSeat >= 0 && <Star x={c + 0.5} y={r + 0.5} fill="#fff" />}
-            {ownerSeat >= 0 && <Star x={c + 0.5} y={r + 0.5} fill={COLOR_HEX[COLORS[ownerSeat]]} />}
+            <rect x={c} y={r} width="1" height="1" fill={startSeat >= 0 ? COLOR_HEX[COLORS[startSeat]] : '#fff'} stroke="#7e93b5" strokeWidth="0.04" />
+            {SAFE.has(i) && startSeat < 0 && <Star x={c + 0.5} y={r + 0.5} />}
           </g>
         );
       })}
+      {ARROWS.map(([r, c, deg], seat) => (
+        <path key={`a${seat}`} d="M-0.3 0 H0.28 M0.04 -0.25 L0.3 0 L0.04 0.25" transform={`translate(${c + 0.5} ${r + 0.5}) rotate(${deg})`} fill="none" stroke={COLOR_HEX[COLORS[seat]]} strokeWidth="0.14" strokeLinecap="round" strokeLinejoin="round" />
+      ))}
       {/* finishing lanes */}
       {LANES.map((lane, seat) =>
-        lane.map(([r, c], i) => <rect key={`l${seat}${i}`} x={c + 0.04} y={r + 0.04} width="0.92" height="0.92" rx="0.1" fill={COLOR_HEX[COLORS[seat]]} stroke="rgba(0,0,0,.18)" strokeWidth="0.03" opacity={seats.includes(seat) ? 1 : 0.4} />)
+        lane.map(([r, c], i) => <rect key={`l${seat}${i}`} x={c} y={r} width="1" height="1" fill={COLOR_HEX[COLORS[seat]]} stroke="#7e93b5" strokeWidth="0.04" />)
       )}
       {/* centre */}
-      <polygon points="6,6 9,6 7.5,7.5" fill={COLOR_HEX.red} />
-      <polygon points="9,6 9,9 7.5,7.5" fill={COLOR_HEX.blue} />
-      <polygon points="6,9 9,9 7.5,7.5" fill={COLOR_HEX.yellow} />
-      <polygon points="6,6 6,9 7.5,7.5" fill={COLOR_HEX.green} />
+      <polygon points="6,6 9,6 7.5,7.5" fill={COLOR_HEX.green} />
+      <polygon points="9,6 9,9 7.5,7.5" fill={COLOR_HEX.yellow} />
+      <polygon points="6,9 9,9 7.5,7.5" fill={COLOR_HEX.blue} />
+      <polygon points="6,6 6,9 7.5,7.5" fill={COLOR_HEX.red} />
 
-      {/* pawns */}
+      {/* tokens */}
       {placed.map((t) => {
         const col = COLOR_HEX[COLORS[t.seat]];
         const [ox, oy] = t.n > 1 ? STACK[t.k % 4] : [0, 0];
-        const s = t.n > 1 ? 0.78 : t.pos === -1 ? 1.25 : 1.05;
+        const s = t.n > 1 ? 0.78 : t.pos === -1 ? 1.15 : 0.95;
         const movable = settled && t.seat === mySeat && turnSeat === mySeat && legal.includes(t.idx);
         return (
           <g
             key={`${t.seat}-${t.idx}`}
             className="lu-token"
-            style={{ transform: `translate(${t.x + ox}px, ${t.y + oy}px)`, cursor: movable ? 'pointer' : 'default' }}
+            style={{ transform: `translate(${t.x + ox}px, ${t.y + oy}px)`, cursor: movable ? 'pointer' : 'default', pointerEvents: movable ? 'auto' : 'none' }}
             onClick={movable ? () => onToken(t.idx) : undefined}
           >
-            {movable && <circle r="0.62" className="lu-pulse" fill="none" stroke="#fff" strokeWidth="0.08" />}
-            <Pawn color={col} s={s} glow={movable} />
-            {movable && <circle r="0.7" fill="transparent" />}
+            {movable && <circle r="0.62" className="lu-pulse" fill="none" stroke="#14336b" strokeWidth="0.1" />}
+            <Pin color={col} s={s} />
+            {movable && <circle cy="-0.4" r="0.75" fill="transparent" />}
           </g>
         );
       })}

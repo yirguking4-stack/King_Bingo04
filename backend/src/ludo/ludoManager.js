@@ -566,12 +566,33 @@ class LudoManager {
     this.afterChange(code).catch(() => {}); // connection flags changed
   }
 
+  /** Relays a preset chat item to everyone in the room. Nothing is stored, game state is untouched. */
+  async relayChat(ws, user, payload) {
+    const code = typeof payload.code === 'string' ? payload.code.toUpperCase().slice(0, 10) : null;
+    const id = typeof payload.id === 'string' && /^(t[0-8]|e([0-9]|10)|r[0-7])$/.test(payload.id) ? payload.id : null;
+    const set = code && this.roomSockets.get(code);
+    if (!id || !set || !set.has(ws)) return;
+    const now = Date.now();
+    if (now - (ws.ludoChatAt || 0) < 1500) return;
+    ws.ludoChatAt = now;
+    const loaded = await this.loadRoom(code);
+    if (!loaded || loaded.room.status !== 'IN_PROGRESS' || !loaded.room.state) return;
+    const seat = this.seatOf(loaded.room.state, user.sub);
+    if (seat === null) return;
+    for (const other of set) this.send(other, 'ludo_chat', { code, seat, id });
+  }
+
   /** Called by wsServer for every message. Returns true when the message belonged to Ludo. */
   async handleSocketMessage(ws, user, msg) {
     if (!msg || typeof msg.type !== 'string' || !msg.type.startsWith('ludo_')) return false;
     ws.ludoUserId = user.sub;
     ws.ludoRooms = ws.ludoRooms || new Set();
     try {
+      // chat has its own rate limit, so it never blocks a roll or a move
+      if (msg.type === 'ludo_chat') {
+        await this.relayChat(ws, user, msg.payload || {});
+        return true;
+      }
       const now = Date.now();
       if (now - (ws.ludoLast || 0) < ACTION_GAP_MS && (msg.type === 'ludo_roll' || msg.type === 'ludo_move')) {
         throw new LudoError('RATE', 'ቀስ ብለው ይጫኑ');

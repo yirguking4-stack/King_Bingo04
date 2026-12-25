@@ -30,9 +30,9 @@ const TRACK_LEN = 52;
 const LANE_START = 51;
 const FINISH = 56;
 const YARD = -1;
-const SEAT_START = [0, 13, 26, 39]; // seats clockwise: 0 green, 1 red, 2 blue, 3 yellow
+const SEAT_START = [0, 13, 26, 39]; // seats clockwise: 0 red, 1 green, 2 yellow, 3 blue
 const SAFE_SQUARES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
-const COLORS = ['green', 'red', 'blue', 'yellow'];
+const COLORS = ['red', 'green', 'yellow', 'blue'];
 
 const ROLL_MS = 20000;
 const MOVE_MS = 15000;
