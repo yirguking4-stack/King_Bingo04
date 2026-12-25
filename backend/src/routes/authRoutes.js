@@ -241,30 +241,111 @@ router.post('/admin-login-code', adminLimiter, async (req, res) => {
 });
 
 /**
- * Admin-panel login for AGENTS (Player ID + the personal access code the admin generated).
- * An agent can only reach the deposit/withdrawal pages (see routes/agentRoutes.js).
- * Same error for every failure.
+ * AGENT PANEL LOGIN - no code to remember.
+ * The agent types ONE of: phone number, Player ID or @username (whatever the admin registered him with).
+ * The bot then sends a message to HIS Telegram with a confirm button; only the owner of that Telegram account can press it.
+ * (Phone / Player ID / username alone are not secrets, so they can never be enough to enter a panel that approves money.)
  */
-router.post('/agent-login-code', adminLimiter, async (req, res) => {
-  const { playerId, code } = req.body;
-  const fail = () => res.status(403).json({ error: 'Player ID ወይም ኮድ ትክክል አይደለም።' });
-  try {
-    const user = await userModel.findByUserId5d(String(playerId || '').trim());
-    if (!user || user.status !== 'ACTIVE') return fail();
-    await ensureAgentTables();
-    const a = await query('SELECT code_salt, code_hash FROM agents WHERE user_id = $1 AND active = TRUE', [user.id]);
-    if (!a.rowCount || !verifyCode(code, a.rows[0].code_salt, a.rows[0].code_hash)) return fail();
+const { tg } = require('../utils/telegramApi');
+const { findPlayer, classify } = require('../utils/findPlayer');
 
-    const token = jwt.sign(
-      { sub: user.id, telegram_id: user.telegram_id, user_id_5d: user.user_id_5d, is_admin: false, role: 'agent' },
-      process.env.JWT_SECRET,
-      { expiresIn: '12h' }
-    );
-    return res.json({ token, role: 'agent', user: { userId5d: user.user_id_5d, username: user.username } });
+const agentRequests = new Map(); // id -> { userId, tgId, k, p, status, exp, user }
+const lastAsk = new Map(); // userId -> time of the last request (anti-spam)
+const REQUEST_TTL_MS = 5 * 60 * 1000;
+
+function sweepRequests() {
+  const now = Date.now();
+  for (const [id, r] of agentRequests) if (r.exp < now) agentRequests.delete(id);
+}
+
+const agentLoginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
+const agentPollLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 600 });
+
+router.post('/agent-login-request', agentLoginLimiter, async (req, res) => {
+  const fail = (msg = 'መረጃው ትክክል አይደለም ወይም Agent አይደሉም።') => res.status(403).json({ error: msg });
+  try {
+    sweepRequests();
+    const found = await findPlayer(classify(req.body && req.body.identifier));
+    if (found.error) return fail();
+    const user = found.user;
+    if (user.status !== 'ACTIVE') return fail();
+    await ensureAgentTables();
+    const a = await query('SELECT 1 FROM agents WHERE user_id = $1 AND active = TRUE', [user.id]);
+    if (!a.rowCount) return fail();
+
+    const last = lastAsk.get(user.id) || 0;
+    if (Date.now() - last < 15000) return res.status(429).json({ error: 'ጥቂት ሰከንድ ቆይተው እንደገና ይሞክሩ።' });
+    lastAsk.set(user.id, Date.now());
+
+    const id = crypto.randomBytes(16).toString('hex');
+    const k = crypto.randomBytes(16).toString('hex'); // inside the link sent to his Telegram
+    const p = crypto.randomBytes(16).toString('hex'); // stays in the panel's browser
+    const proto = String(req.get('x-forwarded-proto') || req.protocol).split(',')[0];
+    const base = (process.env.PUBLIC_BACKEND_URL || `${proto}://${req.get('host')}`).replace(/\/+$/, '');
+    const link = `${base}/api/auth/agent-login-confirm?r=${id}&k=${k}`;
+
+    try {
+      await tg('sendMessage', {
+        chat_id: user.telegram_id,
+        text: '🔐 የ Agent Panel መግቢያ ጥያቄ\n\nእርስዎ ከሆኑ ከታች ያለውን ቁልፍ ተጭነው ያረጋግጡ። እርስዎ ካልጠየቁ ችላ ይበሉ፣ ማንም አይገባም።\n(ጥያቄው በ 5 ደቂቃ ውስጥ ይጠፋል)',
+        disable_web_page_preview: true,
+        reply_markup: { inline_keyboard: [[{ text: '✅ አዎ፣ እኔ ነኝ — ግባ', url: link }]] },
+      });
+    } catch (err) {
+      console.error('[auth/agent-login] telegram send failed:', err.message);
+      return res.status(502).json({ error: 'በቴሌግራም መልዕክት መላክ አልተቻለም። ቦቱን Start አድርገውት መሆኑን ያረጋግጡ።' });
+    }
+
+    agentRequests.set(id, { userId: user.id, tgId: user.telegram_id, k, p, status: 'pending', exp: Date.now() + REQUEST_TTL_MS, user });
+    return res.json({ requestId: id, secret: p, expiresInSec: REQUEST_TTL_MS / 1000 });
   } catch (err) {
-    console.error('[auth/agent-login]', err);
+    console.error('[auth/agent-login-request]', err);
     return res.status(500).json({ error: 'Internal server error' });
   }
+});
+
+const hex32 = /^[a-f0-9]{32}$/;
+const page = (title, body) =>
+  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>` +
+  `<body style="font-family:sans-serif;background:#1b1b22;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0">` +
+  `<div style="max-width:360px;padding:24px;text-align:center">${body}</div></body></html>`;
+
+// the link in Telegram opens this page; a link preview can never approve a login by itself - a button must be pressed
+router.get('/agent-login-confirm', (req, res) => {
+  const { r, k } = req.query;
+  const q = hex32.test(String(r)) && hex32.test(String(k));
+  const req1 = q ? agentRequests.get(String(r)) : null;
+  res.set('Cache-Control', 'no-store');
+  if (!req1 || req1.k !== k || req1.exp < Date.now()) return res.status(410).send(page('Expired', '<h2>ጥያቄው ጊዜው አልፏል</h2><p>ወደ Agent Panel ተመልሰው እንደገና ይሞክሩ።</p>'));
+  res.send(page('Confirm', `<h2>♛ King Bingo Agent Panel</h2><p>ይህ እርስዎ ነዎት?</p><form method="POST" action="/api/auth/agent-login-confirm"><input type="hidden" name="r" value="${r}"><input type="hidden" name="k" value="${k}"><button style="font-size:18px;padding:12px 24px;border:0;border-radius:10px;background:#1e8e3e;color:#fff">✅ አዎ፣ ግባ</button></form>`));
+});
+
+router.post('/agent-login-confirm', express.urlencoded({ extended: false }), (req, res) => {
+  const { r, k } = req.body || {};
+  const q = hex32.test(String(r)) && hex32.test(String(k));
+  const req1 = q ? agentRequests.get(String(r)) : null;
+  res.set('Cache-Control', 'no-store');
+  if (!req1 || req1.k !== k || req1.exp < Date.now()) return res.status(410).send(page('Expired', '<h2>ጥያቄው ጊዜው አልፏል</h2><p>እንደገና ይሞክሩ።</p>'));
+  req1.status = 'approved';
+  res.send(page('Done', '<h2>✅ ተረጋግጧል</h2><p>አሁን ወደ Agent Panel ገጹ ይመለሱ፤ በራሱ ይገባል።</p>'));
+});
+
+router.get('/agent-login-status', agentPollLimiter, async (req, res) => {
+  const { r, p } = req.query;
+  const req1 = hex32.test(String(r)) ? agentRequests.get(String(r)) : null;
+  if (!req1 || req1.p !== p || req1.exp < Date.now()) return res.json({ status: 'expired' });
+  if (req1.status !== 'approved') return res.json({ status: 'pending' });
+  agentRequests.delete(String(r)); // one use only
+  // the permission is checked AGAIN now: an agent removed meanwhile cannot get in
+  const a = await query('SELECT 1 FROM agents WHERE user_id = $1 AND active = TRUE', [req1.userId]);
+  if (!a.rowCount) return res.json({ status: 'expired' });
+  const u = req1.user;
+  const token = jwt.sign(
+    { sub: u.id, telegram_id: u.telegram_id, user_id_5d: u.user_id_5d, is_admin: false, role: 'agent' },
+    process.env.JWT_SECRET,
+    { expiresIn: '12h' }
+  );
+  return res.json({ status: 'approved', token, role: 'agent', user: { userId5d: u.user_id_5d, username: u.username } });
 });
 
 module.exports = router;

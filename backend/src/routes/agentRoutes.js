@@ -10,6 +10,7 @@ const { generateCode, hashCode } = require('../utils/agents');
 const { normalizeEthioPhone } = require('../utils/validators');
 const { notifyReviewResult } = require('../utils/balanceNotify');
 const { revokeAlertsFor } = require('../utils/notifier');
+const { findPlayer } = require('../utils/findPlayer');
 
 const tgIdOfAgent = async (agentId) => {
   const r = await query('SELECT u.telegram_id FROM agents a JOIN users u ON u.id = a.user_id WHERE a.id = $1', [agentId]);
@@ -60,25 +61,24 @@ admin.get('/', async (req, res) => {
   res.json(r.rows.map(publicAgent));
 });
 
-// give a player the agent permission. The access code is returned ONCE - only its hash is stored.
+// give a player the agent permission. Found by ANY of: phone, Player ID, @username (Telegram ID too).
+// The agent has NO access code: he logs in by asking the bot to confirm it is him (see authRoutes /agent-login-request).
 admin.post('/', async (req, res) => {
   await ensureAgentTables();
-  const playerId = String(req.body.playerId || '').trim();
-  if (!/^[0-9]{5}$/.test(playerId)) return res.status(400).json({ error: 'Player ID 5 ቁጥር መሆን አለበት (ለምሳሌ 00005)።' });
-  const user = await userModel.findByUserId5d(playerId);
-  if (!user) return res.status(404).json({ error: `Player ID ${playerId} አልተገኘም።` });
-  if (!sameUsername(user, req.body.username)) return res.status(400).json({ error: 'Player ID እና Username አይዛመዱም። ሁለቱንም በትክክል ያስገቡ።' });
+  const found = await findPlayer(req.body || {});
+  if (found.error) return res.status(found.status).json({ error: found.error });
+  const user = found.user;
   if (user.status !== 'ACTIVE') return res.status(400).json({ error: 'ይህ አካውንት ንቁ አይደለም።' });
   if (user.is_admin) return res.status(400).json({ error: 'ይህ ሰው አስቀድሞ Admin ነው።' });
   const exists = await query('SELECT 1 FROM agents WHERE user_id = $1', [user.id]);
   if (exists.rowCount) return res.status(409).json({ error: 'ይህ ተጫዋች አስቀድሞ Agent ነው።' });
 
-  const code = generateCode();
-  const { salt, hash } = hashCode(code);
+  // the old table still wants a code: a random one nobody ever sees or uses
+  const { salt, hash } = hashCode(generateCode() + generateCode());
   const ins = await query('INSERT INTO agents (user_id, code_salt, code_hash) VALUES ($1, $2, $3) RETURNING id', [user.id, salt, hash]);
-  await audit(req.user.id, 'AGENT_ADDED', ins.rows[0].id, { playerId });
+  await audit(req.user.id, 'AGENT_ADDED', ins.rows[0].id, { playerId: user.user_id_5d });
   const row = (await query(`${SELECT_AGENT} WHERE a.id = $1`, [ins.rows[0].id])).rows[0];
-  res.status(201).json({ agent: publicAgent(row), code });
+  res.status(201).json({ agent: publicAgent(row) });
 });
 
 // accounts players may pay to + on/off switch
@@ -122,16 +122,15 @@ admin.post('/:id/reset-code', async (req, res) => {
   res.json({ code });
 });
 
-// take the permission back using Player ID + username (same as the per-agent Remove button)
+// take the permission back (found by any of phone / Player ID / @username)
 admin.post('/revoke', async (req, res) => {
   await ensureAgentTables();
-  const playerId = String(req.body.playerId || '').trim();
-  if (!/^[0-9]{5}$/.test(playerId)) return res.status(400).json({ error: 'Player ID 5 ቁጥር መሆን አለበት (ለምሳሌ 00005)።' });
-  const user = await userModel.findByUserId5d(playerId);
-  if (!user || !sameUsername(user, req.body.username)) return res.status(400).json({ error: 'Player ID እና Username አይዛመዱም።' });
+  const found = await findPlayer(req.body || {});
+  if (found.error) return res.status(found.status).json({ error: found.error });
+  const user = found.user;
   const r = await query('DELETE FROM agents WHERE user_id = $1 RETURNING id', [user.id]);
   if (!r.rowCount) return res.status(404).json({ error: 'ይህ ተጫዋች Agent አይደለም።' });
-  await audit(req.user.id, 'AGENT_REMOVED', r.rows[0].id, { playerId });
+  await audit(req.user.id, 'AGENT_REMOVED', r.rows[0].id, { playerId: user.user_id_5d });
   await revokeAlertsFor(user.telegram_id);
   res.json({ ok: true });
 });

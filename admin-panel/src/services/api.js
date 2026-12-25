@@ -61,8 +61,8 @@ async function request(path, options = {}) {
 export const api = {
   adminLoginCode: (playerId, code) =>
     request('/api/auth/admin-login-code', { method: 'POST', body: JSON.stringify({ playerId, code }) }),
-  agentLoginCode: (playerId, code) =>
-    request('/api/auth/agent-login-code', { method: 'POST', body: JSON.stringify({ playerId, code }) }),
+  agentLoginRequest: (identifier) => request('/api/auth/agent-login-request', { method: 'POST', body: JSON.stringify({ identifier }) }),
+  agentLoginStatus: (requestId, secret) => request(`/api/auth/agent-login-status?r=${encodeURIComponent(requestId)}&p=${encodeURIComponent(secret)}`),
   me: () => request('/api/admin/me'),
   admins: () => request('/api/admin/admins'),
   addAdmin: (who, permissions) => request('/api/admin/admins', { method: 'POST', body: JSON.stringify({ ...who, permissions }) }),
@@ -70,8 +70,8 @@ export const api = {
   resetAdminCode: (userId) => request(`/api/admin/admins/${userId}/reset-code`, { method: 'POST' }),
   deleteAdmin: (userId) => request(`/api/admin/admins/${userId}`, { method: 'DELETE' }),
   agents: () => request('/api/admin/agents'),
-  addAgent: (playerId, username) => request('/api/admin/agents', { method: 'POST', body: JSON.stringify({ playerId, username }) }),
-  revokeAgent: (playerId, username) => request('/api/admin/agents/revoke', { method: 'POST', body: JSON.stringify({ playerId, username }) }),
+  addAgent: (who) => request('/api/admin/agents', { method: 'POST', body: JSON.stringify(who) }),
+  revokeAgent: (who) => request('/api/admin/agents/revoke', { method: 'POST', body: JSON.stringify(who) }),
   updateAgent: (id, body) => request(`/api/admin/agents/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   resetAgentCode: (id) => request(`/api/admin/agents/${id}/reset-code`, { method: 'POST' }),
   deleteAgent: (id) => request(`/api/admin/agents/${id}`, { method: 'DELETE' }),
