@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import LudoBoard from './LudoBoard';
 import { COLORS, COLOR_HEX, COLOR_NAME_AM } from './geometry';
 import GameIcon from '../components/GameIcon';
+import Splash from './Splash';
 import { CHAT_TABS, CHAT_BY_ID } from './chatItems';
 import Confetti from './Confetti';
 import { Die, useNow, secondsLeft, mmss, betLabel, setSoundOn, playRattle, playStep, playCapture, playWin } from './ludoUtils';
@@ -51,7 +52,7 @@ function PlayerCard({ p, game, now, offset, isMe, rolling, flick, onRoll, seat, 
       <div className="nm">
         <b>{p.name}{isMe ? ' ★' : ''}</b>
         {status && <span className="st">{status}</span>}
-        {isMe && p.missed > 0 && !p.removed && <span className="st warn">⚠ {p.missed}/2</span>}
+        {isMe && p.missed > 0 && !p.removed && <span className="st warn">⚠ {p.missed}/5</span>}
       </div>
       <div className={`dice-ring${canRoll && !rollingNow ? ' beat' : ''}`}>
         {isTurn || rollingNow ? <Die value={shown || 6} mine={canRoll && !rollingNow} rolling={rollingNow} onClick={onRoll} /> : <Die value={6} />}
@@ -154,7 +155,7 @@ export default function LudoRoom({ state, events, offset, me, balance, connected
         else if (ev.auto) setNote(`${nameOf(ev.seat)} — ጊዜ ስላለፈ በራስ-ሰር ተንቀሳቅሷል`);
         else if (ev.reachedCentre) setNote(`${nameOf(ev.seat)} ቶከን መሃል ደረሰ ♛`);
       } else if (ev.type === 'removed') {
-        setNote(`${nameOf(ev.seat)} 2 ተከታታይ ዳይስ ስላመለጠው ተወግዷል`);
+        setNote(ev.reason === 'OFFLINE' ? `${nameOf(ev.seat)} ከመስመር ውጭ ስለሆነ ተወግዷል` : `${nameOf(ev.seat)} 5 ተከታታይ ዳይስ ስላመለጠው ተወግዷል`);
       }
     }
   }, [events]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -164,7 +165,7 @@ export default function LudoRoom({ state, events, offset, me, balance, connected
     if (state) prevStatus.current = state.status;
   }, [state?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!state) return <div className="lu-empty">በመጫን ላይ…</div>;
+  if (!state) return <Splash />;
 
   const mePlayer = state.players.find((p) => p.userId5d === me);
   const mySeat = mePlayer ? mePlayer.seat : null;
@@ -278,7 +279,7 @@ export default function LudoRoom({ state, events, offset, me, balance, connected
         <span className="note">{note}</span>
       </div>
       {chatOpen && state.status === 'IN_PROGRESS' && <ChatPanel onClose={() => setChatOpen(false)} onPick={(id) => { send('ludo_chat', { code: state.code, id }); setChatOpen(false); }} />}
-      {mePlayer?.removed && state.status === 'IN_PROGRESS' && <div className="lu-resume" style={{ borderColor: 'var(--lu-red)', background: '#3a2224' }}>ከጨዋታው ተወግደዋል (2 ተከታታይ ያመለጠ ዳይስ)።</div>}
+      {mePlayer?.removed && state.status === 'IN_PROGRESS' && <div className="lu-resume" style={{ borderColor: 'var(--lu-red)', background: '#3a2224' }}>ከጨዋታው ተወግደዋል (ከመስመር ውጭ መሆን ወይም 5 ያመለጠ ዳይስ)።</div>}
 
       {iWon && state.status === 'FINISHED' && <Confetti />}
       {state.status === 'FINISHED' && (
@@ -287,7 +288,7 @@ export default function LudoRoom({ state, events, offset, me, balance, connected
           <h2>{iWon ? '🏆 አሸንፈዋል!' : 'ጨዋታው አብቅቷል'}</h2>
           <div>አሸናፊ: <b style={{ color: COLORS[winner?.seat] ? COLOR_HEX[COLORS[winner.seat]] : undefined }}>{winner ? winner.name : '—'}</b>{winner ? ` (${COLOR_NAME_AM[winner.color]})` : ''}</div>
           {state.bet > 0 && <div className="amt">{state.paid} ETB</div>}
-          {state.endReason === 'FORFEIT' && <div className="lu-muted">ተጋጣሚዎች በ 2 ተከታታይ ያመለጠ ዳይስ ተወግደዋል።</div>}
+          {state.endReason === 'FORFEIT' && <div className="lu-muted">ተጋጣሚዎች ከመስመር ውጭ በመሆን ወይም ዳይስ በማመለጣቸው ተወግደዋል።</div>}
           <button className="lu-join" onClick={() => onPlayAgain({ capacity: state.capacity, bet: state.bet, crowns: state.crowns })}>እንደገና ተጫወት</button>
           <button className="lu-ghost" onClick={onLobby}>ወደ Lobby</button>
         </div></div>

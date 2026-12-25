@@ -18,8 +18,9 @@
  *  - Win: `crowns` tokens (1, 2 or 4, chosen when the room is created) reach the centre,
  *    or every other player has been removed.
  *  - Timers: 20 s to roll, 15 s to move. Missing the roll => server rolls automatically
- *    (counts as 1 missed roll). 2 CONSECUTIVE missed rolls => the player is removed.
- *    A manual roll resets the counter. The 15 s move timeout does NOT count as a missed roll.
+ *    (counts as 1 missed roll) and, after such an auto-roll, waits only 5 s before auto-moving.
+ *    5 CONSECUTIVE missed rolls => the player is removed. A player who is OFFLINE gets one auto-roll
+ *    and is removed at the second missed roll. A manual roll resets the counter. Move timeouts are not counted.
  *  - Auto-move policy when the 15 s move timer expires (deterministic):
  *      1) a move that reaches the centre  2) a capture  3) leaving the yard
  *      4) the token furthest along  (ties -> lowest token index)
@@ -37,7 +38,9 @@ const COLORS = ['red', 'green', 'yellow', 'blue'];
 const ROLL_MS = 20000;
 const MOVE_MS = 15000;
 const PASS_MS = 1500; // short pause so everyone can see a dice with no legal move
-const MAX_MISSED_ROLLS = 2;
+const AUTO_MOVE_MS = 5000; // the system rolled, so the move wait is short
+const MAX_MISSED_ROLLS = 5; // online player
+const OFFLINE_MAX_MISSED = 2; // offline player: one chance, removed at the second miss
 
 // "Six guarantee" (owner rule). It only applies while a player has NO token out of the yard.
 //  - at the start of the game: after 2 rolls without a 6, the 3rd roll is a 6
@@ -158,7 +161,7 @@ function roll(state, seat, now, { auto = false, rng = secureDie } = {}) {
   state.dice = dice;
   state.legal = legalMoves(state, seat, dice);
   state.phase = 'MOVE';
-  state.deadline = now + (state.legal.length ? MOVE_MS : PASS_MS);
+  state.deadline = now + (state.legal.length ? (auto ? AUTO_MOVE_MS : MOVE_MS) : PASS_MS);
   return [{ type: 'rolled', seat, dice, auto, noMoves: state.legal.length === 0 }];
 }
 
@@ -255,8 +258,11 @@ function handleTimeout(state, now, opts = {}) {
   if (state.phase === 'ROLL') {
     const p = state.players[seat];
     p.missed += 1;
+    if (opts.offline && p.missed >= OFFLINE_MAX_MISSED) return removePlayer(state, seat, now, 'OFFLINE');
     if (p.missed >= MAX_MISSED_ROLLS) return removePlayer(state, seat, now);
-    return roll(state, seat, now, { auto: true, rng: opts.rng || secureDie });
+    const events = roll(state, seat, now, { auto: true, rng: opts.rng || secureDie });
+    Object.assign(events[0], { missed: p.missed, offline: !!opts.offline });
+    return events;
   }
   // MOVE phase
   if (state.legal.length === 0) return passTurn(state, now);
@@ -265,7 +271,7 @@ function handleTimeout(state, now, opts = {}) {
 
 module.exports = {
   TRACK_LEN, LANE_START, FINISH, YARD, SEAT_START, SAFE_SQUARES, COLORS,
-  ROLL_MS, MOVE_MS, PASS_MS, MAX_MISSED_ROLLS,
+  ROLL_MS, MOVE_MS, AUTO_MOVE_MS, PASS_MS, MAX_MISSED_ROLLS, OFFLINE_MAX_MISSED,
   seatsFor, absSquare, createGame, legalMoves, activeSeats, roll, applyMove, passTurn,
   removePlayer, handleTimeout, chooseAutoMove, secureDie,
 };

@@ -4,6 +4,7 @@ import { useGameSocket } from '../services/ws';
 import { hapticError, hapticSuccess } from '../services/telegram';
 import LudoLobby from './LudoLobby';
 import LudoRoom from './LudoRoom';
+import Splash from './Splash';
 import './ludo.css';
 
 /**
@@ -16,6 +17,11 @@ export default function LudoApp({ profile, onExit, onWalletRefresh }) {
   const [mine, setMine] = useState([]);
   const [room, setRoom] = useState(null);
   const [events, setEvents] = useState([]);
+  const [intro, setIntro] = useState(true); // splash stays at least 1.2 s when King Ludo opens
+  useEffect(() => {
+    const t = setTimeout(() => setIntro(false), 1200);
+    return () => clearTimeout(t);
+  }, []);
   const [chat, setChat] = useState(null);
   const [toast, setToast] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -125,7 +131,9 @@ export default function LudoApp({ profile, onExit, onWalletRefresh }) {
   return (
     <div className={`lu-root${view.name === 'room' ? ' lu-room' : ''}`}>
       {toast && <div className={`lu-toast${toast.ok ? ' ok' : ''}`}>{toast.text}</div>}
-      {view.name === 'lobby' ? (
+      {view.name === 'lobby' && (intro || (!lobby && !toast)) ? (
+        <Splash />
+      ) : view.name === 'lobby' ? (
         <LudoLobby
           lobby={lobby}
           mine={mine}

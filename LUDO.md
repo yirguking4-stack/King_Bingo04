@@ -24,7 +24,7 @@ None new. Uses the existing `DATABASE_URL`, `JWT_SECRET`, `TELEGRAM_BOT_TOKEN`, 
 - Bets: Free,20,30,50,100,200,300,500,700,1000,2000,3000,4000,5000,7000,10000. 2 or 4 players. Crowns 1/2/4 = tokens needed to win; each player has 4 tokens.
 - Prize = all stakes − 10% of each stake (e.g. 2×100 → 180). Free games move no money.
 - Waiting: 3 min owned by the server. 4-player rooms restart the 3 min on every new player. If time runs out, every stake is refunded and the room closes (players go back to the lobby).
-- Roll 20 s (auto-roll), move 15 s (auto-move, not counted as a miss). 2 consecutive missed rolls → player removed; a manual roll resets the counter. Same in 2- and 4-player games.
+- Roll 20 s (auto-roll), move 15 s (auto-move, not counted as a miss). after an auto-roll the system waits only 5 s before auto-moving. Online: 5 consecutive missed rolls → player removed. Offline: one auto-roll, removed at the second miss. Telegram alert after an auto-roll: online at miss 1 and 3, offline at miss 1. A manual roll resets the counter. Same in 2- and 4-player games.
 - Disconnect: game keeps running on the timers; no special penalty beyond the two-missed-rolls rule.
 - A player may be in several games at once as long as the balance covers each stake.
 

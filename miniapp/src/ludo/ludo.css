@@ -240,3 +240,13 @@
 .lu-room .lu-pl2 .dice-ring { width: 42px; height: 42px; margin-right: 3px; }
 .lu-room .lu-pl2 .dice-ring .lu-die { width: 40px; height: 40px; }
 .lu-room .lu-pl2 .dice-ring .lu-die i { width: 7px; height: 7px; }
+
+/* ===== one background for every King Ludo screen ===== */
+.lu-root.lu-root { background: transparent; position: relative; isolation: isolate; }
+.lu-root.lu-root::before { content: ''; position: fixed; inset: 0; z-index: -1; background: #0c3c80 url('./ludo-bg.svg') center / cover no-repeat; }
+.lu-splash { flex: 1; min-height: 80vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #fff; font-weight: 700; }
+.lu-splash .crown { font-size: 76px; line-height: 1; }
+.lu-splash .lu-logo { flex: none; font-size: 46px; }
+.lu-splash .lu-die { animation: lu-bounce 1s infinite; }
+.lu-room .lu-wait.lu-panel { background: rgba(6, 28, 77, .72); }
+.lu-room .lu-wait .lu-muted { color: #dbe9ff; }

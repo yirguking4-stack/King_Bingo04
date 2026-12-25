@@ -18,7 +18,7 @@ const E = require('./ludoEngine');
 const SCHEMA = require('./ludoSchema');
 const { maskUsername } = require('../utils/validators');
 const { unlockBonusAfterGames } = require('../models/walletModel');
-const { notifyLudoPrize, notifyLudoRefund } = require('./ludoNotify');
+const { notifyLudoPrize, notifyLudoRefund, notifyLudoAway } = require('./ludoNotify');
 const waitingAlert = require('../utils/waitingAlert');
 
 const BETS = [0, 20, 30, 50, 100, 200, 300, 500, 700, 1000, 2000, 3000, 4000, 5000, 7000, 10000];
@@ -412,9 +412,18 @@ class LudoManager {
   }
 
   async processTimeout(code) {
-    const result = await this.runLocked(code, (state, now) => E.handleTimeout(state, now));
-    if (result.events) await this.afterChange(code, result.events);
-    else if (result.room && result.room.status === 'IN_PROGRESS') this.schedule(code, this.deadlineOf(result.room)); // woke early
+    const result = await this.runLocked(code, (state, now) => E.handleTimeout(state, now, { offline: this.isOffline(code, state) }));
+    if (result.events) {
+      this.alertAway(code, result);
+      await this.afterChange(code, result.events);
+    } else if (result.room && result.room.status === 'IN_PROGRESS') this.schedule(code, this.deadlineOf(result.room)); // woke early
+  }
+
+  /** Telegram alert after an auto-roll: online player at miss 1 and 3, offline player at miss 1 only. */
+  alertAway(code, { events, state }) {
+    const ev = events.find((e) => e.type === 'rolled' && e.auto);
+    if (!ev || !(ev.missed === 1 || (!ev.offline && ev.missed === 3))) return;
+    notifyLudoAway(state.players[ev.seat].userId, { code, missed: ev.missed, offline: ev.offline });
   }
 
   // ------------------------------------------------------------------ views
@@ -428,6 +437,14 @@ class LudoManager {
       [room.id]
     );
     return { room, players: p.rows };
+  }
+
+  /** True when the player whose turn it is has no open connection to this room. */
+  isOffline(code, state) {
+    // right after a server restart nobody has reconnected yet, so nobody is treated as offline
+    if (process.uptime() < 60) return false;
+    const player = state.players[state.turn];
+    return !!player && !this.connectedUserIds(code).has(String(player.userId));
   }
 
   connectedUserIds(code) {

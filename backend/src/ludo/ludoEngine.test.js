@@ -80,17 +80,36 @@ test('win with all four tokens (and with 1 crown)', () => {
   E.roll(s1, 0, 0, { rng: fixed(1) }); E.applyMove(s1, 0, 0, 0);
   assert.strictEqual(s1.winnerSeat, 0);
 });
-test('roll timeout: first miss auto-rolls, second consecutive miss removes player (2p -> opponent wins)', () => {
+test('online player: 4 auto-rolls, removed on the 5th consecutive miss', () => {
   const s = mk(2);
-  let ev = E.handleTimeout(s, E.ROLL_MS, { rng: fixed(2) });
-  assert.strictEqual(ev[0].auto, true); assert.strictEqual(s.players[0].missed, 1);
-  E.handleTimeout(s, E.ROLL_MS + E.PASS_MS); // no legal -> pass to seat 2
-  E.roll(s, 2, 0, { rng: fixed(2) });         // seat 2 plays manually
-  s.deadline = 0; E.handleTimeout(s, 1);       // pass
-  assert.strictEqual(s.turn, 0);
-  ev = E.handleTimeout(s, s.deadline + 1);
-  assert.ok(ev.find((e) => e.type === 'removed'));
+  for (let i = 1; i <= 4; i += 1) {
+    s.phase = 'ROLL'; s.turn = 0; s.deadline = 0;
+    E.handleTimeout(s, 1, { rng: fixed(2) });
+    assert.strictEqual(s.players[0].missed, i);
+    assert.strictEqual(s.players[0].removed, false);
+  }
+  s.phase = 'ROLL'; s.turn = 0; s.deadline = 0;
+  E.handleTimeout(s, 1);
+  assert.strictEqual(s.players[0].removed, true);
   assert.strictEqual(s.winnerSeat, 2);
+});
+test('offline player gets one chance and is removed at the second miss', () => {
+  const s = mk(2);
+  const ev = E.handleTimeout(s, E.ROLL_MS, { offline: true, rng: fixed(2) });
+  assert.strictEqual(ev[0].missed, 1);
+  assert.strictEqual(s.players[0].removed, false);
+  s.phase = 'ROLL'; s.turn = 0; s.deadline = 0;
+  const ev2 = E.handleTimeout(s, 1, { offline: true });
+  assert.strictEqual(ev2[0].reason, 'OFFLINE');
+  assert.strictEqual(s.winnerSeat, 2);
+});
+test('after an auto-roll the move waits 5 s, after a manual roll 15 s', () => {
+  const s = mk(2);
+  E.handleTimeout(s, E.ROLL_MS, { rng: fixed(6) });
+  assert.strictEqual(s.deadline, E.ROLL_MS + 5000);
+  const m = mk(2);
+  E.roll(m, 0, 0, { rng: fixed(6) });
+  assert.strictEqual(m.deadline, 15000);
 });
 test('manual roll between misses resets the counter', () => {
   const s = mk(2);
@@ -110,7 +129,7 @@ test('15s move timeout auto-moves and does NOT count as a missed roll', () => {
 });
 test('4-player: removed player is skipped, game goes on; last one standing wins', () => {
   const s = mk(4);
-  s.players[0].missed = 1;
+  s.players[0].missed = 4;
   E.handleTimeout(s, E.ROLL_MS);           // seat 0 removed
   assert.strictEqual(s.players[0].removed, true);
   assert.strictEqual(s.turn, 1); assert.strictEqual(s.winnerSeat, null);
