@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { hapticImpact } from '../services/telegram';
 import GameIcon from '../components/GameIcon';
+import PinRow from './PinIcons';
 import { useNow, secondsLeft, mmss, betLabel } from './ludoUtils';
 
 function Crown() {
@@ -16,10 +17,12 @@ const BETS = [20, 30, 50, 100, 200, 300, 500, 700, 1000, 2000, 3000, 4000, 5000,
 
 export default function LudoLobby({ lobby, mine, balance, connected, busy, offset, onBack, onJoin, onOpen, onPlay, onCreate }) {
   const [capacity, setCapacity] = useState(2);
-  const [bet, setBet] = useState(0);
+  const [bet, setBet] = useState(20);
   const [crowns, setCrowns] = useState(4);
   const now = useNow(500);
   const rooms = lobby?.rooms || [];
+  const waiting = {}; // bet -> number of players that will play in the open rooms of that bet
+  rooms.forEach((r) => { waiting[r.bet] = (waiting[r.bet] || 0) + r.capacity; });
   const settings = { capacity, bet, crowns };
   const short = bet > Number(balance || 0);
   const myCodes = new Set((mine || []).map((m) => m.code));
@@ -56,7 +59,6 @@ export default function LudoLobby({ lobby, mine, balance, connected, busy, offse
                   <div className="r1">
                     <b>{first}</b>
                     <span className="lu-dots2">{Array.from({ length: r.capacity }, (_, i) => <span key={i} className={`d${i < r.players.length ? ' on' : ''}`} />)}</span>
-                    <span className={`lu-pill${left != null && left <= 20 ? ' low' : ''}`}>🕒 {mmss(left)}</span>
                   </div>
                   <div className="r2">
                     <span className="fee">{betLabel(r.bet)}</span>
@@ -65,8 +67,9 @@ export default function LudoLobby({ lobby, mine, balance, connected, busy, offse
                   </div>
                 </div>
                 <div className="lu-rr">
+                  <span className={`lu-pill${left != null && left <= 20 ? ' low' : ''}`}>🕒 {mmss(left)}</span>
                   <div className="prize">{r.bet > 0 ? `${r.prize} ETB` : 'Free'}</div>
-                  <div className="crowns" style={{ fontSize: 16, letterSpacing: 3, color: '#dfe6ee', lineHeight: 1, marginTop: 5, minHeight: 0 }}>{'♟\uFE0E'.repeat(r.crowns)}</div>
+                  <div className="crowns"><PinRow n={r.crowns} size={15} /></div>
                 </div>
                 {isMine ? (
                   <button className="lu-join2 mine" onClick={() => onOpen(r.code)}>ክፈት</button>
@@ -89,6 +92,7 @@ export default function LudoLobby({ lobby, mine, balance, connected, busy, offse
         <div className="lu-grid">
           {BETS.map((b) => (
             <button key={b} className={`lu-opt${bet === b ? ' on' : ''}`} onClick={() => setBet(b)}>
+              {waiting[b] > 0 && <span className="lu-wcount">{waiting[b]}</span>}
               {b === 0 ? 'Free' : b}
             </button>
           ))}
@@ -99,10 +103,10 @@ export default function LudoLobby({ lobby, mine, balance, connected, busy, offse
       </div>
 
       <div className="lu-panel">
-        <h3 className="lu-title">♛ Select Crowns</h3>
+        <h3 className="lu-title">Select Tokens</h3>
         <div className="lu-crowns">
           {[1, 2, 4].map((n) => (
-            <button key={n} className={`lu-opt${crowns === n ? ' on' : ''}`} onClick={() => setCrowns(n)}>{'♛'.repeat(n)}</button>
+            <button key={n} className={`lu-opt${crowns === n ? ' on' : ''}`} onClick={() => setCrowns(n)}><PinRow n={n} size={24} /></button>
           ))}
         </div>
         <div className="lu-muted" style={{ marginTop: 8, textAlign: 'center' }}>ለማሸነፍ ወደ መሃል መድረስ ያለባቸው ቶከኖች ብዛት: {crowns}</div>

@@ -250,3 +250,20 @@
 .lu-splash .lu-die { animation: lu-bounce 1s infinite; }
 .lu-room .lu-wait.lu-panel { background: rgba(6, 28, 77, .72); }
 .lu-room .lu-wait .lu-muted { color: #dbe9ff; }
+
+/* lobby card: left = name/fee, middle = timer/prize, right = button (no overlaps) */
+.lu-rcard { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
+.lu-rl .r1 { flex-wrap: nowrap; min-width: 0; }
+.lu-rl .r1 b { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lu-dots2 { flex: none; }
+.lu-rl .r2 { flex-wrap: nowrap; white-space: nowrap; gap: 8px; }
+.lu-rl .fee { white-space: nowrap; }
+.lu-rr { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 78px; }
+.lu-rr .prize { margin-top: 0; }
+.lu-rr .crowns { display: block; min-height: 0; font-size: 14px; color: #dfe6ee; line-height: 1; }
+.lu-join2 { width: 78px; padding: 16px 0; text-align: center; }
+.lu-pinrow { display: inline-flex; gap: 1px; align-items: flex-end; justify-content: center; }
+.lu-crowns .lu-opt { display: flex; justify-content: center; align-items: center; padding: 9px 0; }
+.lu-rr .crowns { display: flex; justify-content: center; }
+.lu-wcount { position: absolute; top: -7px; right: -5px; background: #1f2a44; border: 1px solid #5b7bd5; color: #fff; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; font-size: 11px; font-weight: 800; border-radius: 9px; display: grid; place-items: center; }
+.lu-grid .lu-opt.on::after { right: auto; left: -5px; }
