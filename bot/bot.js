@@ -30,7 +30,12 @@ const SUPPORT_USERNAME = (() => {
 const MENU_BUTTON_MODE = (process.env.MENU_BUTTON_MODE || 'commands').toLowerCase();
 let BOT_USERNAME = (process.env.BOT_USERNAME || '').replace(/^@/, '');
 
-function supportRow() {
+// Opens the help steps inside the mini app (?help=1), also for people who have not registered yet.
+function supportRow(ref) {
+  const url = appUrl(ref);
+  if (url && /^https:\/\//i.test(url)) {
+    return [{ text: '💬 እርዳታ / Support', web_app: { url: `${url}${url.includes('?') ? '&' : '?'}help=1` } }];
+  }
   return SUPPORT_USERNAME ? [{ text: '💬 እርዳታ / Support', url: `https://t.me/${SUPPORT_USERNAME}` }] : null;
 }
 
@@ -273,7 +278,8 @@ async function handleStart(msg, match) {
   console.log(`[bot] /start from telegramId=${telegramId} username=${username || '(none)'}`);
 
   if (!username) {
-    return bot.sendMessage(chatId, USERNAME_REQUIRED_TEXT);
+    const help = supportRow();
+    return bot.sendMessage(chatId, USERNAME_REQUIRED_TEXT, help ? { reply_markup: { inline_keyboard: [help] } } : undefined);
   }
 
   const ref = param && /^([0-9]{5}|[A-Za-z][A-Za-z0-9_]{1,19})$/.test(param) ? param : null; // Player ID or promoter name
@@ -303,7 +309,7 @@ async function handleStart(msg, match) {
     // register/open button. The Mini App itself decides: registered players land on the home screen, new ones on the form.
     return safeSend(chatId, `እንኳን ወደ KING BINGO በደህና መጡ, @${username}! 👑\n\nለመጀመር ወይም ለመመዝገብ ከታች ያለውን ቁልፍ ይጫኑ።`, {
       reply_markup: {
-        inline_keyboard: [[{ text: '📝 ተመዝገብ / 🎮 KING BINGO ክፈት', web_app: { url: appUrl(ref) } }], ...(supportRow() ? [supportRow()] : [])],
+        inline_keyboard: [[{ text: '📝 ተመዝገብ / 🎮 KING BINGO ክፈት', web_app: { url: appUrl(ref) } }], ...(supportRow(ref) ? [supportRow(ref)] : [])],
       },
     });
   }
@@ -315,7 +321,7 @@ async function handleStart(msg, match) {
       (ref ? `\n\nየግብዣ ኮድ: ${ref}` : ''),
     {
       reply_markup: {
-        inline_keyboard: [[{ text: '📝 ተመዝገብ', web_app: { url: appUrl(ref) } }], ...(supportRow() ? [supportRow()] : [])],
+        inline_keyboard: [[{ text: '📝 ተመዝገብ', web_app: { url: appUrl(ref) } }], ...(supportRow(ref) ? [supportRow(ref)] : [])],
       },
     }
   );
@@ -365,7 +371,7 @@ bot.onText(/\/support/, async (msg) => {
   if (!row) {
     return bot.sendMessage(msg.chat.id, 'Support ገና አልተዘጋጀም። እባክዎ ቆይተው ይሞክሩ።');
   }
-  bot.sendMessage(msg.chat.id, 'ችግር ከገጠመዎት Admin ን ያነጋግሩ 👇', { reply_markup: { inline_keyboard: [row] } });
+  bot.sendMessage(msg.chat.id, 'ችግር ከገጠመዎት ከታች ያለውን ቁልፍ ይንኩ 👇', { reply_markup: { inline_keyboard: [row] } });
 });
 
 // ---- admin: "📋 የሂሳብ እንቅስቃሴዎች" (older request alerts that left the chat) ----

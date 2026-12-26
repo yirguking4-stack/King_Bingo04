@@ -1,40 +1,19 @@
 'use strict';
-// King Bingo - Support requests (NO database).
-// Verifies the Telegram Mini App initData, then forwards the request to the
-// admin through the bot. Works in both CommonJS and ESM projects (.cjs file).
-
+// Help requests from the mini app. Telegram initData proves who is asking; the request is saved and the
+// OWNER (never an agent) gets an alert with an አረጋግጥ button that opens it in the admin panel.
 const crypto = require('crypto');
 const express = require('express');
+const { query } = require('../config/db');
+const { tg } = require('../utils/telegramApi');
+const { ensureAdminTables } = require('../utils/adminPerms');
+const { ensureSupportTable } = require('./supportStore');
 
-const CATEGORIES = {
-  reg: 'ከምዝገባ ጋር ለተያያዘ እገዛ',
-  dep: 'ገንዘብ ከማስገባት (Deposit) ጋር ለተያያዘ እገዛ',
-  wd: 'ገንዘብ ከማውጣት (Withdraw) ጋር ለተያያዘ እገዛ',
-  dep_missing: 'ያስገባሁት ገንዘብ ወደ ሂሳቤ አልገባም',
-  wd_missing: 'ያወጣሁት ገንዘብ አልደረሰኝም',
-  bingo: 'በ Bingo ጨዋታ ወቅት የገጠመኝ ችግር',
-  ludo_dama: 'በ Ludo / Dama ጨዋታ የገጠመኝ ችግር',
-  bonus: 'ስለ ቦነስ እና ሽልማት',
-  account: 'የአካውንት ወይም የስልክ ቁጥር ለውጥ',
-  rules: 'ስለ ጨዋታ ህጎች እና አሸናፊነት',
-  other: 'ሌሎች / Other',
-};
-
-const RATE_MS = 60 * 1000; // one request per player per minute (in memory only)
+const RATE_MS = 60 * 1000; // one request per person per minute (in memory only)
+const MAX_OPEN = 5; // unanswered requests per person
 const lastSent = new Map();
 
 function botToken() {
   return process.env.BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN || '';
-}
-
-function adminChat() {
-  return (
-    process.env.SUPPORT_CHAT_ID ||
-    process.env.ADMIN_CHAT_ID ||
-    process.env.ADMIN_TELEGRAM_ID ||
-    process.env.ADMIN_ID ||
-    ''
-  );
 }
 
 // Returns the Telegram user object when initData is genuine, otherwise null.
@@ -63,67 +42,163 @@ function verifyInitData(initData, token) {
   }
 }
 
+const clean = (v, max = 100) => String(v ?? '').trim().slice(0, max);
+
+async function findUser(telegramId) {
+  const r = await query(
+    `SELECT u.id, u.user_id_5d, u.username, COALESCE(w.balance, 0) AS balance
+       FROM users u LEFT JOIN wallets w ON w.user_id = u.id WHERE u.telegram_id = $1`,
+    [telegramId]
+  );
+  return r.rows[0] || null;
+}
+
+async function lastThree(userId, type) {
+  const r = await query(
+    `SELECT id, amount, status, created_at FROM transactions WHERE user_id = $1 AND type = $2 ORDER BY created_at DESC LIMIT 3`,
+    [userId, type]
+  );
+  return r.rows.map((t) => ({ id: String(t.id), amount: Number(t.amount), status: t.status, createdAt: t.created_at }));
+}
+
+const METHODS = ['CBE', 'Telebirr'];
+
+/** Checks the form of one kind. Returns { payload, reference } or { error }. */
+async function buildRequest(kind, f, user) {
+  const bad = (error) => ({ error });
+  if (kind === 'account') {
+    const oldPlayerId = clean(f.oldPlayerId, 5);
+    const payload = {
+      oldPlayerId,
+      oldUsername: clean(f.oldUsername, 40).replace(/^@/, ''),
+      oldBalance: clean(f.oldBalance, 15),
+      txType: f.txType === 'WITHDRAW' ? 'WITHDRAW' : 'DEPOSIT',
+      amount: clean(f.amount, 15),
+      method: METHODS.includes(f.method) ? f.method : '',
+      account: clean(f.account, 40),
+    };
+    if (!/^[0-9]{5}$/.test(oldPlayerId) || !payload.oldUsername || !payload.oldBalance || !payload.amount || !payload.method || !payload.account) {
+      return bad('ሁሉንም መረጃ በትክክል ይሙሉ።');
+    }
+    return { payload };
+  }
+  if (!user) return bad('ይህን ጥያቄ ለመላክ መጀመሪያ መመዝገብ ያስፈልግዎታል።');
+
+  if (kind === 'dep_missing' || kind === 'wd_missing') {
+    const dep = kind === 'dep_missing';
+    const list = await lastThree(user.id, dep ? 'VIRTUAL_DEPOSIT' : 'VIRTUAL_WITHDRAWAL');
+    const picked = list.find((t) => t.id === String(f.txId));
+    const payload = {
+      txId: picked ? picked.id : '',
+      amount: picked ? picked.amount : clean(f.amount, 15),
+      method: METHODS.includes(f.method) ? f.method : '',
+      account: clean(f.account, 40),
+    };
+    if (!payload.method || !payload.account || !payload.amount) return bad('ሁሉንም መረጃ በትክክል ይሙሉ።');
+    if (dep) {
+      payload.reference = clean(f.reference, 64);
+      if (payload.reference.length < 6) return bad('የትራንዛክሽን ID ያስገቡ።');
+      return { payload, reference: payload.reference.toUpperCase() };
+    }
+    payload.fullName = clean(f.fullName, 80);
+    if (payload.fullName.length < 3) return bad('ሙሉ ስምዎን ያስገቡ።');
+    return { payload };
+  }
+
+  if (kind === 'game' || kind === 'bonus') {
+    const problem = clean(f.problem, 700);
+    if (problem.length < 5) return bad('ችግርዎን በጽሁፍ ይግለጹ።');
+    if (kind === 'bonus') return { payload: { problem } };
+    const game = ['Bingo', 'Dama', 'Ludo', 'Other'].includes(f.game) ? f.game : '';
+    if (!game) return bad('ጨዋታውን ይምረጡ።');
+    return { payload: { game, problem } };
+  }
+  return bad('ያልታወቀ ጥያቄ።');
+}
+
+const TITLE = {
+  dep_missing: 'ያስገባሁት ገንዘብ አልገባም (Deposit)',
+  wd_missing: 'ያወጣሁት ገንዘብ አልደረሰኝም (Withdraw)',
+  game: 'የጨዋታ ችግር',
+  bonus: 'ቦነስ እና ሽልማት',
+  account: 'የአካውንት ለውጥ',
+};
+const FIELD = {
+  txId: 'የመረጠው ትራንዛክሽን #', amount: 'መጠን (ETB)', method: 'የክፍያ ዘዴ', account: 'አካውንት/ስልክ', reference: 'Transaction ID',
+  fullName: 'ሙሉ ስም', game: 'ጨዋታ', problem: 'ችግሩ', oldPlayerId: 'የቀድሞ Player ID', oldUsername: 'የቀድሞ Username',
+  oldBalance: 'የቀድሞ ቀሪ ሂሳብ', txType: 'የቅርብ ትራንዛክሽን',
+};
+
+// owners only: an admin with a permission row or an agent never gets help requests
+async function alertOwners(id, kind, payload, user, from) {
+  await ensureAdminTables();
+  const owners = await query(
+    `SELECT u.telegram_id FROM users u LEFT JOIN admin_permissions p ON p.user_id = u.id
+      WHERE u.is_admin = TRUE AND u.status = 'ACTIVE' AND p.user_id IS NULL`
+  );
+  const panel = String(process.env.ADMIN_PANEL_URL || '').replace(/\/+$/, '');
+  const text = [
+    `🆘 አዲስ የእገዛ ጥያቄ #${id}`,
+    '',
+    user ? `🎫 Player ID: ${user.user_id_5d}` : '🎫 Player ID: (ያልተመዘገበ አዲስ Telegram)',
+    `👤 Username: ${from.username ? `@${from.username}` : '—'}`,
+    user ? `💰 ቀሪ ሂሳብ: ${Number(user.balance).toFixed(2)} ETB` : null,
+    `📂 ምድብ: ${TITLE[kind]}`,
+    '',
+    ...Object.entries(payload).filter(([, v]) => v !== '').map(([k, v]) => `• ${FIELD[k] || k}: ${v}`),
+  ].filter((l) => l !== null).join('\n');
+  const reply_markup = /^https:\/\//i.test(panel)
+    ? { inline_keyboard: [[{ text: '✅ አረጋግጥ', url: `${panel}/?support=${id}` }]] }
+    : undefined;
+  if (!reply_markup) console.error('[support] ADMIN_PANEL_URL is not set: alert sent without the አረጋግጥ button');
+  await Promise.all(owners.rows.map((o) => tg('sendMessage', { chat_id: o.telegram_id, text, reply_markup }).catch((e) => console.error('[support] alert:', e.message))));
+}
+
 const router = express.Router();
 router.use(express.json({ limit: '10kb' }));
 
+const whoIs = (req) => verifyInitData(String((req.body || {}).initData || ''), botToken());
+
+// who is this, and their last 3 deposits / withdrawals
+router.post('/context', async (req, res) => {
+  const from = whoIs(req);
+  if (!from) return res.status(401).json({ error: 'unauthorized' });
+  const user = await findUser(from.id);
+  if (!user) return res.json({ registered: false });
+  res.json({
+    registered: true,
+    userId5d: user.user_id_5d,
+    deposits: await lastThree(user.id, 'VIRTUAL_DEPOSIT'),
+    withdrawals: await lastThree(user.id, 'VIRTUAL_WITHDRAWAL'),
+  });
+});
+
 router.post('/', async (req, res) => {
-  try {
-    const { initData, category, message } = req.body || {};
-    const token = botToken();
-    const chat = adminChat();
-    if (!token || !chat) {
-      return res.status(503).json({ ok: false, error: 'support_not_configured' });
-    }
+  const from = whoIs(req);
+  if (!from) return res.status(401).json({ error: 'እባክዎ Mini App ን በ Telegram ውስጥ ከፍተው ይሞክሩ።' });
+  const { kind, fields } = req.body || {};
+  if (!TITLE[kind]) return res.status(400).json({ error: 'ያልታወቀ ጥያቄ።' });
+  if (kind === 'account' && !from.username) return res.status(400).json({ error: 'መጀመሪያ በ Telegram ላይ username ያስገቡ።' });
 
-    const user = verifyInitData(String(initData || ''), token);
-    if (!user) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const wait = RATE_MS - (Date.now() - (lastSent.get(from.id) || 0));
+  if (wait > 0) return res.status(429).json({ error: `እባክዎ ${Math.ceil(wait / 1000)} ሰከንድ ቆይተው ይሞክሩ።` });
 
-    const label = CATEGORIES[category];
-    if (!label) return res.status(400).json({ ok: false, error: 'bad_category' });
+  await ensureSupportTable();
+  const open = await query(`SELECT COUNT(*) FROM support_requests WHERE telegram_id = $1 AND status = 'OPEN'`, [from.id]);
+  if (Number(open.rows[0].count) >= MAX_OPEN) return res.status(429).json({ error: 'ያልተመለሱ ጥያቄዎች አሉዎት። ምላሽ እስኪያገኙ ይጠብቁ።' });
 
-    const note = typeof message === 'string' ? message.trim().slice(0, 500) : '';
-    if (category === 'other' && note.length < 3) {
-      return res.status(400).json({ ok: false, error: 'message_required' });
-    }
+  const user = await findUser(from.id);
+  const built = await buildRequest(kind, fields || {}, user);
+  if (built.error) return res.status(400).json({ error: built.error });
 
-    const now = Date.now();
-    const prev = lastSent.get(user.id) || 0;
-    if (now - prev < RATE_MS) {
-      return res.status(429).json({
-        ok: false,
-        error: 'too_fast',
-        retryAfter: Math.ceil((RATE_MS - (now - prev)) / 1000),
-      });
-    }
-
-    const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || '—';
-    const handle = user.username ? ` (@${user.username})` : '';
-    const text =
-      '🆘 አዲስ የእገዛ ጥያቄ\n\n' +
-      `👤 ${name}${handle}\n` +
-      `🆔 Telegram ID: ${user.id}\n` +
-      `📂 ምድብ: ${label}\n` +
-      `✉️ መልዕክት: ${note || '—'}`;
-
-    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chat, text }),
-    });
-    if (!r.ok) {
-      console.error('[support] telegram sendMessage failed, status', r.status);
-      return res.status(502).json({ ok: false, error: 'telegram_failed' });
-    }
-
-    lastSent.set(user.id, now);
-    if (lastSent.size > 5000) {
-      for (const [id, t] of lastSent) if (now - t > RATE_MS) lastSent.delete(id);
-    }
-    return res.json({ ok: true });
-  } catch (e) {
-    console.error('[support] error:', e && e.message);
-    return res.status(500).json({ ok: false, error: 'server_error' });
-  }
+  const saved = await query(
+    `INSERT INTO support_requests (user_id, telegram_id, tg_username, kind, payload, reference)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    [user ? user.id : null, from.id, from.username || null, kind, JSON.stringify(built.payload), built.reference || null]
+  );
+  lastSent.set(from.id, Date.now());
+  alertOwners(saved.rows[0].id, kind, built.payload, user, from).catch((e) => console.error('[support] alert failed:', e.message));
+  res.json({ ok: true });
 });
 
 module.exports = router;

@@ -15,12 +15,19 @@ export default function Onboarding({ telegramProfile, referralCandidate, onRegis
     return /^([0-9]{5}|[A-Za-z][A-Za-z0-9_]{1,19})$/.test(String(fromLink)) ? String(fromLink).toUpperCase() : '';
   });
 
+  const helpButton = (
+    <button type="button" className="btn-secondary" style={{ marginTop: 12 }} onClick={() => window.dispatchEvent(new CustomEvent('king-support-open'))}>
+      🆘 እርዳታ / Support
+    </button>
+  );
+
   if (blockedMessage) {
     return (
       <div className="app-content">
         <div className="notice" style={{ borderColor: 'var(--color-coral)', color: 'var(--color-coral)' }}>
           {blockedMessage}
         </div>
+        {helpButton}
       </div>
     );
   }
@@ -100,6 +107,7 @@ export default function Onboarding({ telegramProfile, referralCandidate, onRegis
   return (
     <div className="app-content">
       <h1 className="section-title">📝 የምዝገባ ቅጽ</h1>
+      {helpButton}
 
       <div className="ticket-card">
         <label className="field-label">👤 የቴሌግራም ስም (በራስ-ሰር)</label>

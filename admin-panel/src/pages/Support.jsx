@@ -5,13 +5,14 @@ const KIND = {
   dep_missing: 'ያስገባሁት ገንዘብ አልገባም',
   wd_missing: 'ያወጣሁት ገንዘብ አልደረሰኝም',
   game: 'የጨዋታ ችግር',
-  account: 'የአካውንት / ስልክ ለውጥ',
+  account: 'የአካውንት ለውጥ',
+  bonus: 'ቦነስ እና ሽልማት',
   other: 'ሌላ ጥያቄ',
 };
 
 const LABEL = {
   method: 'Method', amount: 'Amount (ETB)', account: 'Account / Phone', reference: 'Transaction ID', txId: 'Linked transaction #',
-  game: 'Game', room: 'Room code', problem: 'Problem', note: 'Note', change: 'Change', newValue: 'New value', verify: 'Verification',
+  fullName: 'Full name', oldPlayerId: 'Old Player ID', oldUsername: 'Old username', oldBalance: 'Old balance (claimed)', txType: 'Recent transaction', game: 'Game', room: 'Room code', problem: 'Problem', note: 'Note', change: 'Change', newValue: 'New value', verify: 'Verification',
 };
 
 function Details({ payload }) {
@@ -27,6 +28,44 @@ function Details({ payload }) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+function History({ rows }) {
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <b>Recent deposits / withdrawals </b>
+      <table style={{ margin: '6px 0 14px' }}>
+        <thead><tr><th>ID</th><th>Type</th><th>Amount</th><th>Status</th><th>Reference / Phone</th><th>Date</th></tr></thead>
+        <tbody>
+          {rows.map((t) => (
+            <tr key={t.id}>
+              <td>#{t.id}</td><td>{t.type.replace('VIRTUAL_', '')}</td><td>{Number(t.amount)}</td>
+              <td><span className={`badge ${t.status.toLowerCase()}`}>{t.status}</span></td>
+              <td>{t.payment_reference || t.sender_phone || t.reference_note || ''}</td>
+              <td>{new Date(t.created_at).toLocaleString()}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Games({ rows }) {
+  if (!rows || !rows.length) return null;
+  return (
+    <div style={{ overflowX: 'auto', marginBottom: 14 }}>
+      <b>Recent games</b>
+      <table>
+        <thead><tr><th>Game</th><th>Room</th><th>Bet</th><th>Status</th><th>Won</th><th>Date</th></tr></thead>
+        <tbody>
+          {rows.map((g) => (
+            <tr key={`${g.game}${g.room_code}`}><td>{g.game}</td><td>{g.room_code}</td><td>{Number(g.bet || 0)}</td><td>{g.status}</td><td>{g.is_winner ? '🏆' : ''}</td><td>{g.at ? new Date(g.at).toLocaleString() : ''}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -48,6 +87,8 @@ function Review({ id, onClose, onDone }) {
   }, [id]);
 
   async function decide(decision) {
+    if (decision === 'REJECT' && comment.trim().length < 3) return setErr('Reject ለማድረግ ምክንያቱን ይጻፉ።');
+    if (decision === 'APPROVE' && d.kind === 'account' && !window.confirm('የቀድሞው አካውንት ቀሪ ሂሳብ ወደ ጠያቂው ይዛወር?')) return undefined;
     setBusy(true);
     setErr('');
     try {
@@ -73,6 +114,15 @@ function Review({ id, onClose, onDone }) {
 
       <Details payload={d.payload} />
 
+      {d.kind === 'account' && (d.oldAccount ? (
+        <div style={{ marginBottom: 14, overflowX: 'auto' }}>
+          <b>Old account (from our database)</b>
+          <p style={{ margin: '4px 0' }}>ID <b>{d.oldAccount.userId5d}</b> · @{d.oldAccount.username} · Balance <b>{d.oldAccount.balance.toFixed(2)} ETB</b> · Phone {d.oldAccount.phone || '—'} · {d.oldAccount.status}</p>
+          <History rows={d.oldAccount.history} />
+          <Games rows={d.oldAccount.games} />
+        </div>
+      ) : <p style={{ color: 'var(--admin-danger)' }}>No account has this old Player ID.</p>)}
+
       {d.matchingTransactions.length > 0 && (
         <div style={{ marginBottom: 12 }}>
           <b>Transactions with the same Transaction ID:</b>
@@ -84,28 +134,16 @@ function Review({ id, onClose, onDone }) {
         </div>
       )}
 
-      <b>Recent deposits / withdrawals of this player</b>
-      <table style={{ margin: '6px 0 14px' }}>
-        <thead><tr><th>ID</th><th>Type</th><th>Amount</th><th>Status</th><th>Reference / Phone</th><th>Date</th></tr></thead>
-        <tbody>
-          {d.history.map((t) => (
-            <tr key={t.id}>
-              <td>#{t.id}</td><td>{t.type.replace('VIRTUAL_', '')}</td><td>{Number(t.amount)}</td>
-              <td><span className={`badge ${t.status.toLowerCase()}`}>{t.status}</span></td>
-              <td>{t.payment_reference || t.sender_phone || t.reference_note || ''}</td>
-              <td>{new Date(t.created_at).toLocaleString()}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <History rows={d.history} />
+      <Games rows={d.games} />
 
       {open ? (
         <>
-          <label style={{ display: 'block', margin: '8px 0 4px' }}>Comment for the player (optional)</label>
+          <label style={{ display: 'block', margin: '8px 0 4px' }}>Message to the player (required for Reject)</label>
           <textarea className="text-input" style={{ width: '100%', minHeight: 60 }} value={comment} maxLength={400} onChange={(e) => setComment(e.target.value)} />
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '12px 0' }}>
+          {d.kind !== 'account' && d.player.id && <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '12px 0' }}>
             <input type="checkbox" checked={adjOn} onChange={(e) => setAdjOn(e.target.checked)} /> Adjust the player's balance together with the decision
-          </label>
+          </label>}
           {adjOn && (
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
               <select className="text-input" value={dir} onChange={(e) => setDir(e.target.value)}>
@@ -129,10 +167,10 @@ function Review({ id, onClose, onDone }) {
 }
 
 // Owner only: requests that players send from the Support sheet of the mini app.
-export default function Support() {
+export default function Support({ initialId }) {
   const [tab, setTab] = useState('OPEN');
   const [list, setList] = useState([]);
-  const [sel, setSel] = useState(null);
+  const [sel, setSel] = useState(initialId || null);
 
   function load() {
     api.supportList(tab === 'DONE' ? 'DONE' : 'OPEN').then(setList).catch(() => setList([]));
